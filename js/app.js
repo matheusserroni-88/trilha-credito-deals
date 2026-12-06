@@ -1,0 +1,430 @@
+/* App da trilha: estado, sincronização com a conta, mapa, semana, cartões, sabatina, inglês, erros e glossário. */
+import { $, $$, esc, today, addDays, fmt, parse, iso } from "./util.js";
+import { PHASES, MAT, EXTRA, WEEKS, CARDS, SF } from "./conteudo.js";
+import { montarExplicador, ligarVoz } from "./explicadores.js";
+import { montarFerramentas, TOOLS_BY_WEEK, toolName, ligarPlanilhas } from "./ferramentas.js";
+import { montarMapa, statusMapa } from "./ecossistema.js";
+import { montarSimulado } from "./simulado.js";
+import { GLOSS, FRASES } from "./glossario.js";
+
+/* ---------- estado ---------- */
+const KEY = "trilha-credito-deals-v1";
+const blank = () => ({ v: 1, start: "2026-12-07", done: {}, wk: {}, cards: {}, errs: [], en: {}, custom: [], log: {}, sims: [], voc: {}, sheets: {}, ponte: "", updated: 0 });
+let S = blank();
+try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 1) S = Object.assign(blank(), o); } } catch (e) {}
+
+let ref = null, writing = false, again = false, saveT = null, retried = false, store = "local";
+function setStore(m) {
+  const ch = m !== store; store = m; if (ch) drawMap();
+  const t = { conta: "salvo na sua conta Claude, vale em qualquer aparelho", local: "salvo só neste navegador", lento: "a conta não respondeu ainda; salvando neste navegador", cheio: "o espaço da conta encheu; salvando neste navegador" }[m] || m;
+  const el = $("#storeTxt"); if (el) el.textContent = t;
+}
+function save() { S.updated = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} clearTimeout(saveT); saveT = setTimeout(push, 1200); }
+async function push() {
+  if (!ref) return;
+  if (writing) { again = true; return; }
+  writing = true;
+  try { await ref.set(JSON.parse(JSON.stringify(S))); retried = false; setStore("conta"); }
+  catch (e) { const c = e && e.code; if (c === "unavailable" && !retried) { retried = true; setTimeout(push, 2500 + Math.random() * 2000); } else { ref = null; setStore(c === "quota_exceeded" ? "cheio" : "local"); } }
+  writing = false;
+  if (again) { again = false; push(); }
+}
+function logAct(n = 1) { const d = today(); S.log[d] = (S.log[d] || 0) + n; }
+
+const NW = WEEKS.length;
+const curWeek = () => { for (let n = 1; n <= NW; n++) if (!S.wk[n]) return n; return NW + 1; };
+const cw = () => Math.min(NW, curWeek());
+/* materiais de um bloco: chave, lista de chaves ou link interno (#secao) */
+const mats = it => (Array.isArray(it[2]) ? it[2] : [it[2]]).filter(Boolean).map(k => k[0] === "#" ? { u: k, s: "Mapa do crédito", interno: true } : MAT[k]).filter(Boolean);
+const matLinks = (it, cls) => { const ms = mats(it); return ms.map(m => `<a class="${cls}" href="${m.u}"${m.interno ? "" : ` target="_blank" rel="noopener"`}>${m.interno ? "Abrir o Mapa do crédito" : ms.length > 1 ? "Abrir: " + esc(m.s.split(/[,(]/)[0].trim()) : "Abrir material"}</a>`).join(""); };
+let view = cw();
+const tid = (n, k) => "w" + n + "d" + k;
+const DAYN = { Seg: "segunda", Ter: "terça", Qua: "quarta", Qui: "quinta", Sex: "sexta" };
+const doneCount = () => WEEKS.reduce((a, w) => a + w.d.filter((x, k) => S.done[tid(w.n, k)]).length, 0);
+
+/* ---------- cartões ---------- */
+const INT = [0, 1, 2, 4, 8, 16];
+const allCards = () => CARDS.concat(S.custom || []);
+function syncCards() { const w = cw(); for (const c of allCards()) if (c.w <= w && !S.cards[c.id]) S.cards[c.id] = { b: 1, due: today(), f: 0 }; }
+function dueList() { const t = today(); return allCards().filter(c => S.cards[c.id] && S.cards[c.id].due <= t).sort((a, b) => S.cards[a.id].b - S.cards[b.id].b || a.w - b.w); }
+let q = [], qi = 0, shown = false, requeued = new Set(), practice = false;
+function startSession(p) { practice = !!p; q = practice ? allCards().filter(c => c.w === cw()) : dueList().slice(0, 20); qi = 0; shown = false; requeued = new Set(); renderCard(); $("#card").focus(); }
+function grade(ok) {
+  const c = q[qi]; if (!c) return; const st = S.cards[c.id];
+  if (st) {
+    if (ok) { if (practice) {} else if (requeued.has(c.id) && st.b === 1) st.due = addDays(today(), 1); else { const was = st.b; st.b = Math.min(5, st.b + 1); st.due = addDays(today(), was === 5 ? 30 : INT[st.b]); } }
+    else { st.f = (st.f || 0) + 1; if (!practice) { st.b = 1; st.due = addDays(today(), 1); } if (!requeued.has(c.id)) { requeued.add(c.id); q.push(c); } }
+    logAct(); save();
+  }
+  qi++; shown = false; renderCard(); renderBoxes(); renderToday();
+}
+function wrong(id) { const st = S.cards[id]; if (st) { st.b = 1; st.due = addDays(today(), 1); st.f = (st.f || 0) + 1; } }
+
+/* ---------- voz, ditado e Claude ---------- */
+let sample, dict = null, listening = false, dTarget = null, tts = null;
+function speak(text, language) { if (!tts || !text) return; tts.speak(text, { language }).catch(() => {}); }
+function stopDict() { if (listening && dict) dict.stop().catch(() => {}); }
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest(".mic"); if (!b || !dict) return;
+  if (listening) { dict.stop().catch(() => {}); return; }
+  dTarget = document.getElementById(b.dataset.t);
+  dict.start().catch(err => { if (err && err.code === "not_granted") document.documentElement.classList.remove("has-dict"); });
+});
+function setupDict() {
+  const part = () => dTarget && document.querySelector(`.partial[data-for="${dTarget.id}"]`);
+  dict.onPartial(({ text }) => { const p = part(); if (p) p.textContent = text; });
+  dict.onFinal(({ text }) => { if (dTarget && text) { const v = dTarget.value; dTarget.value = (v && !/\s$/.test(v) ? v + " " : v) + text; const p = part(); if (p) p.textContent = ""; } });
+  dict.onState(({ state }) => { listening = state === "listening"; $$(".mic").forEach(b => { const on = listening && dTarget && b.dataset.t === dTarget.id; b.textContent = on ? "Parar ditado" : "Ditar"; b.setAttribute("aria-pressed", on ? "true" : "false"); }); });
+  document.documentElement.classList.add("has-dict");
+}
+const OFF = ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"];
+function aiErr(e) {
+  const c = e && e.code;
+  if (OFF.includes(c)) { sample = null; renderAI(); return "O Claude não está disponível aqui."; }
+  if (c === "cancelled") return "";
+  if (c === "rate_limited") return e.reason === "usage_limit" ? "Você atingiu o limite de uso do Claude por agora. Tente mais tarde." : "Muitas chamadas seguidas. Espere um pouco e tente de novo.";
+  if (c === "session_expired") return "Sua sessão expirou. Entre de novo e tente outra vez.";
+  if (c === "refused") return "O Claude não respondeu a isso. Reformule.";
+  if (c === "prompt_too_large") return "Ficou longo demais. Comece de novo.";
+  return "Falhou agora. Tente de novo.";
+}
+
+/* ---------- mapa ---------- */
+const mapBox = $("#mapBox"), svg = $("#map");
+function drawMap() {
+  const W = mapBox.clientWidth; if (!W) return;
+  const cols = W >= 960 ? 8 : 4, rows = Math.ceil(NW / cols), pad = W < 480 ? 36 : 44, sp = (W - 2 * pad) / (cols - 1), titles = sp >= 110;
+  const br = Math.floor(16 / cols), ex = cols === 4 ? 30 : 0;
+  const top = 46, gap = cols === 8 ? 122 : (titles ? 86 : 64), bottom = titles ? 60 : 40, H = top + gap * (rows - 1) + ex + bottom;
+  if (Math.abs(mapBox.clientHeight - H) > 1) mapBox.style.height = H + "px";
+  const cur = curWeek(), P = [];
+  for (let i = 0; i < NW; i++) { const r = Math.floor(i / cols); let c = i % cols; if (r % 2) c = cols - 1 - c; P.push({ x: pad + c * sp, y: top + r * gap + (r >= br ? ex : 0), c }); }
+  const cls = n => S.wk[n] ? "sg-d" : (n === cur ? "sg-c" : "sg-f");
+  let s = "", ponte = null;
+  for (let i = 0; i < NW - 1; i++) {
+    const a = P[i], b = P[i + 1], n = i + 2;
+    if (a.y === b.y) s += `<path class="seg ${cls(n)}" d="M${a.x} ${a.y}H${b.x}"/>`;
+    else { const o = a.c === 0 ? -26 : 26, xo = a.x + o, r = 12, d = o < 0 ? 1 : -1; s += `<path class="seg ${cls(n)}" d="M${a.x} ${a.y}H${xo + d * r}Q${xo} ${a.y} ${xo} ${a.y + r}V${b.y - r}Q${xo} ${b.y} ${xo + d * r} ${b.y}H${b.x}"/>`; if (n === 17) ponte = { x: xo, y: (a.y + b.y) / 2, o }; }
+  }
+  PHASES.forEach(p => { const pt = P[p.weeks[0] - 1]; const an = pt.c === 0 ? "start" : (pt.c === cols - 1 ? "end" : "middle"), x = an === "start" ? pt.x - 13 : (an === "end" ? pt.x + 13 : pt.x); s += `<text class="t-ph" x="${x}" y="${pt.y - 24}" text-anchor="${an}">Fase ${p.n}: ${p.short}</text>`; });
+  if (ponte) { const lido = !!S.ponte, q = 9, an = ponte.o < 0 ? "start" : "end", tx = ponte.x + (ponte.o < 0 ? 16 : -16); s += `<g class="pt-m" data-mapa="1" tabindex="0" role="button" aria-label="Mapa do crédito, a ponte entre as semanas 16 e 17"><path d="M${ponte.x} ${ponte.y - q}L${ponte.x + q} ${ponte.y}L${ponte.x} ${ponte.y + q}L${ponte.x - q} ${ponte.y}Z" fill="${lido ? "var(--ink)" : "var(--bg)"}" stroke="var(--red)" stroke-width="3"/><text class="t-pm" x="${tx}" y="${ponte.y + 5}" text-anchor="${an}">Mapa do crédito</text></g>`; }
+  P.forEach((pt, i) => {
+    const n = i + 1, w = WEEKS[i], st = S.wk[n] ? "d" : (n === cur ? "c" : "f"), numFill = st === "d" ? "var(--bg)" : st === "c" ? "var(--red)" : "var(--mut)";
+    let g = `<g class="st" data-w="${n}" tabindex="0" role="button" aria-label="Semana ${n}: ${esc(w.t)}">`;
+    if (st === "c") g += `<circle class="pulse" cx="${pt.x}" cy="${pt.y}" r="13"/>`;
+    g += `<circle class="o" cx="${pt.x}" cy="${pt.y}" r="13" fill="${st === "d" ? "var(--ink)" : "var(--bg)"}" stroke="${st === "d" ? "var(--ink)" : st === "c" ? "var(--red)" : "var(--gry)"}" stroke-width="${st === "c" ? 4 : 3}"/>`;
+    g += `<text class="sn" x="${pt.x}" y="${pt.y}" text-anchor="middle" dominant-baseline="central" style="fill:${numFill}">${n}</text>`;
+    if (titles) { const an = pt.c === 0 ? "start" : (pt.c === cols - 1 ? "end" : "middle"), x = an === "start" ? pt.x - 13 : (an === "end" ? pt.x + 13 : pt.x); g += `<text class="t-st${st === "f" ? " f" : ""}" x="${x}" y="${pt.y + 33}" text-anchor="${an}">${esc(w.s)}</text>`; }
+    s += g + "</g>";
+  });
+  svg.innerHTML = s;
+  $("#mapCap").innerHTML = cur > NW ? "<b>Trilha concluída.</b> Revise pelos cartões e pelo simulado, e use o caderno de erros para escolher o que aprofundar." : `<b>Você está na semana ${cur}: ${esc(WEEKS[cur - 1].t)}.</b> Toque numa estação para abrir a semana. O losango entre a 16 e a 17 é o Mapa do crédito. Progresso ${store === "conta" ? "salvo na sua conta" : "salvo neste navegador"}.`;
+}
+const irMapa = () => $("#mapa").scrollIntoView({ behavior: "smooth", block: "start" });
+svg.addEventListener("click", e => { if (e.target.closest(".pt-m")) { irMapa(); return; } const g = e.target.closest(".st"); if (g) openWeek(+g.dataset.w); });
+svg.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { if (e.target.closest(".pt-m")) { e.preventDefault(); irMapa(); return; } const g = e.target.closest(".st"); if (g) { e.preventDefault(); openWeek(+g.dataset.w); } } });
+const mapRO = new ResizeObserver(() => drawMap()); mapRO.observe(mapBox);
+function openWeek(n) { view = n; renderWeek(); $("#semana").scrollIntoView({ behavior: "smooth", block: "start" }); }
+
+/* ---------- topo, hoje e constância ---------- */
+function renderHeader() {
+  const cur = curWeek(), d = doneCount();
+  $("#curNum").textContent = cur > NW ? String(NW) : cur;
+  $("#curOf").textContent = cur > NW ? `de ${NW}, concluída` : `de ${NW}`;
+  $("#progBar").style.width = (d / (NW * 5) * 100).toFixed(1) + "%";
+  $("#progTxt").textContent = `${d} de ${NW * 5} blocos feitos`;
+}
+function renderToday() {
+  const due = dueList().length, m20 = Math.min(due, 20);
+  $("#tRev").textContent = due ? `${m20} ${m20 === 1 ? "cartão vence" : "cartões vencem"} hoje${due > 20 ? ` (há ${due} pendentes; o resto fica para amanhã)` : ""}.` : "Nenhum cartão vence hoje. Se sobrar tempo, pratique os da semana.";
+  const box = $("#tNext"), n = curWeek();
+  if (n > NW) box.innerHTML = "<p>Trilha concluída. Siga com os cartões e o simulado, e anote no caderno de erros o que ainda trava.</p>";
+  else {
+    const w = WEEKS[n - 1], i = w.d.findIndex((x, k) => !S.done[tid(n, k)]);
+    if (i < 0) { box.innerHTML = `<p>Todos os blocos da semana ${n} estão feitos. Responda às perguntas da semana sem olhar e conclua.</p><button class="btn pri" id="tFin">Concluir a semana ${n}</button>`; $("#tFin").onclick = () => finishWeek(n); }
+    else {
+      const it = w.d[i], ponte = n === 17 && !S.ponte;
+      box.innerHTML = `<p class="lbl">Semana ${n}, bloco de ${DAYN[it[0]]}</p>${ponte ? `<p class="festa"><b>Antes da fase 5:</b> leia o <a href="#mapa">Mapa do crédito</a>.</p>` : ""}<p class="tnext">${esc(it[1])}</p><div class="wbtns">${matLinks(it, "btn")}<button class="btn pri" id="tDone">Marcar como feito</button></div>`;
+      $("#tDone").onclick = () => { S.done[tid(n, i)] = today(); logAct(); save(); renderAll(); };
+    }
+  }
+  renderHeat();
+}
+function renderHeat() {
+  const t = today(), td = parse(t), dow = (td.getDay() + 6) % 7, start = addDays(t, -dow - 15 * 7);
+  let cells = "";
+  for (let k = 0; k < 16 * 7; k++) {
+    const d = addDays(start, k), v = S.log[d] || 0, fut = d > t, lv = fut ? "fu" : v === 0 ? "l0" : v < 3 ? "l1" : v < 6 ? "l2" : "l3";
+    cells += `<i class="${lv}${d === t ? " hj" : ""}" title="${fmt(d)}: ${v} ${v === 1 ? "atividade" : "atividades"}"></i>`;
+  }
+  let streak = 0, d = S.log[t] ? t : addDays(t, -1);
+  while (S.log[d]) { streak++; d = addDays(d, -1); }
+  let last28 = 0; for (let k = 0; k < 28; k++) if (S.log[addDays(t, -k)]) last28++;
+  $("#constancia").innerHTML = `<div><h3>Constância</h3><p>Sequência atual: <b>${streak} ${streak === 1 ? "dia" : "dias"}</b>. Nas últimas 4 semanas: <b>${last28} de 28 dias</b> com estudo.</p><p class="lbl">Cada quadrado é um dia; quanto mais escuro, mais atividades (blocos, cartões, sabatinas, simulados).</p></div><div class="heat" role="img" aria-label="Dias de estudo nas últimas 16 semanas">${cells}</div>`;
+}
+function finishWeek(n) { S.wk[n] = today(); syncCards(); view = cw(); if (qi >= q.length) q = []; logAct(); save(); renderAll(); }
+
+/* ---------- semana ---------- */
+function weekRange(n) { const a = addDays(S.start, (n - 1) * 7), b = addDays(a, 4); return { a, b, txt: fmt(a) + " a " + fmt(b) }; }
+function isFesta(n) { const a = addDays(S.start, (n - 1) * 7); for (let k = 0; k < 7; k++) { const d = addDays(a, k).slice(5); if (d === "12-24" || d === "12-25" || d === "12-31" || d === "01-01") return true; } return false; }
+let xpWeek = 0;
+function renderWeek() {
+  const n = view, w = WEEKS[n - 1], cur = curWeek(), ph = PHASES[w.p - 1], r = weekRange(n), tools = TOOLS_BY_WEEK[n] || [];
+  const status = S.wk[n] ? `concluída em ${fmt(S.wk[n])}` : (n === cur ? "semana atual" : (n < cur ? "" : "ainda não começou"));
+  $("#wkHead").innerHTML = `<div class="num wn${n === cur ? " cur" : ""}">${n}</div><div><p class="meta">Fase ${ph.n}: ${esc(ph.name)}. Previsto para ${r.txt}${status ? ", " + status : ""}.</p><h3>${esc(w.t)}</h3><p class="goal">${esc(w.g)}</p>${isFesta(n) && !S.wk[n] ? `<p class="festa"><b>Semana de festas.</b> Se não der para tudo, faça só os cartões e o bloco de segunda; a trilha espera.</p>` : ""}${n === 17 && !S.ponte ? `<p class="festa"><b>Antes desta fase:</b> leia o <a href="#mapa">Mapa do crédito</a>, a ponte entre a semana 16 e a 17.</p>` : ""}</div>`;
+  if (xpWeek !== n) { xpWeek = n; montarExplicador($("#xpBox"), n, () => { logAct(); save(); renderHeat(); }); }
+  let h = `<div class="days">`;
+  w.d.forEach((it, k) => { const id = tid(n, k), dn = !!S.done[id]; h += `<div class="day${dn ? " done" : ""}"><div class="dl">${it[0]}</div><div class="dt">${esc(it[1])}</div><div class="act">${matLinks(it, "mlink")}<input type="checkbox" id="cb-${id}" data-id="${id}" ${dn ? "checked" : ""} aria-label="${it[0]} feito"></div></div>`; });
+  h += `</div><div class="qs"><b>Antes de concluir, responda sem olhar:</b><ol>${w.q.map(x => `<li>${esc(x)}</li>`).join("")}</ol><p class="wen">Inglês da semana: <q lang="en">${esc(w.en)}</q></p></div>`;
+  h += `<div class="wkb"><button class="btn" id="wPrev" ${n === 1 ? "disabled" : ""}>Semana anterior</button><button class="btn" id="wNext" ${n === NW ? "disabled" : ""}>Próxima semana</button>${tools.map(t => `<button class="btn" data-tool="${t}">Ferramenta: ${esc(toolName(t))}</button>`).join("")}`;
+  if (S.wk[n]) h += `<button class="btn" id="wReopen">Reabrir a semana</button>`; else if (n === cur) h += `<button class="btn pri" id="wFin">Concluir a semana ${n}</button>`;
+  $("#wkBody").innerHTML = h + `</div>`;
+  $$("#wkBody input[type=checkbox]").forEach(cb => cb.onchange = () => { const id = cb.dataset.id; if (cb.checked) { S.done[id] = today(); logAct(); } else delete S.done[id]; save(); renderAll(); });
+  $("#wPrev").onclick = () => { if (view > 1) { view--; renderWeek(); } };
+  $("#wNext").onclick = () => { if (view < NW) { view++; renderWeek(); } };
+  $$("#wkBody [data-tool]").forEach(b => b.onclick = () => { montarFerramentas($("#toolBody"), b.dataset.tool); $("#ferramentas").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  const f = $("#wFin"); if (f) f.onclick = () => finishWeek(n);
+  const ro = $("#wReopen"); if (ro) ro.onclick = () => { delete S.wk[n]; view = n; save(); renderAll(); };
+}
+
+/* ---------- cartões: tela ---------- */
+function renderBoxes() {
+  const act = allCards().filter(c => S.cards[c.id]), cnt = [0, 0, 0, 0, 0, 0]; act.forEach(c => cnt[S.cards[c.id].b]++);
+  const mx = Math.max(1, ...cnt.slice(1)), lab = ["", "Caixa 1: 1 dia", "Caixa 2: 2 dias", "Caixa 3: 4 dias", "Caixa 4: 8 dias", "Caixa 5: 16+ dias"];
+  $("#boxes").innerHTML = [1, 2, 3, 4, 5].map(b => `<div class="row"><span>${lab[b]}</span><div class="bar"><i style="width:${(cnt[b] / mx * 100).toFixed(1)}%"></i></div><span class="n">${cnt[b]}</span></div>`).join("");
+  const nc = (S.custom || []).length;
+  $("#cardStat").textContent = `${act.length} de ${allCards().length} cartões liberados${nc ? `, ${nc} ${nc === 1 ? "criado" : "criados"} por você` : ""}. Cada semana concluída libera os da próxima.`;
+}
+function renderCard() {
+  const el = $("#card");
+  if (!q.length || qi >= q.length) {
+    const due = dueList().length, fin = q.length && qi >= q.length, m20 = Math.min(due, 20);
+    el.innerHTML = `<div class="ctag"><span>${fin ? "Sessão concluída" : "Revisão de hoje"}</span></div><div class="cq">${fin ? "Pronto por hoje." : (due ? `${m20} ${m20 === 1 ? "cartão" : "cartões"} para revisar.` : "Nada vence hoje.")}</div><p style="margin:0;color:var(--mut)">${fin ? "Os que você errou voltam amanhã. Anote no caderno o que ainda não sabe explicar." : "Responda em voz alta antes de virar o cartão. Vale a resposta que você daria numa entrevista."}</p><div class="cbtn">${due && !fin ? `<button class="btn pri" id="cStart">Começar</button>` : ""}<button class="btn" id="cPrac">Praticar os da semana ${cw()}</button></div>`;
+    const s = $("#cStart"); if (s) s.onclick = () => startSession(false);
+    $("#cPrac").onclick = () => startSession(true);
+    if (!fin) q = []; return;
+  }
+  const c = q[qi], st = S.cards[c.id] || { b: 1 }, left = q.length - qi;
+  el.innerHTML = `<div class="ctag"><span>Semana ${c.w}${String(c.id).startsWith("u") ? ", criado por você" : ""}${practice ? ", prática livre" : ", caixa " + st.b}</span><span>faltam ${left}</span></div><div class="cq">${esc(c.q)}</div>${shown ? `<div class="ca"><p>${esc(c.a)}</p>${c.en ? `<p class="en"><b>Em inglês:</b> <span lang="en">${esc(c.en)}</span> <button class="lnk spk" id="cSay" type="button">ouvir</button></p>` : ""}</div>` : ""}<div class="cbtn">${shown ? `<button class="btn" id="cNo">Errei</button><button class="btn pri" id="cYes">Acertei</button>` : `<button class="btn pri" id="cShow">Mostrar resposta</button>`}</div>`;
+  if (shown) { $("#cNo").onclick = () => grade(false); $("#cYes").onclick = () => grade(true); const sy = $("#cSay"); if (sy) sy.onclick = () => speak(c.en, "en"); }
+  else $("#cShow").onclick = () => { shown = true; renderCard(); };
+}
+$("#card").tabIndex = -1;
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("input,textarea,select,button,a")) return;
+  if (!q.length || qi >= q.length) return;
+  const r = $("#cartoes").getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+  if (!shown && (e.key === " " || e.key === "Enter")) { e.preventDefault(); shown = true; renderCard(); }
+  else if (shown && e.key === "1") grade(false); else if (shown && e.key === "2") grade(true);
+});
+
+/* ---------- caderno de erros (e erro que vira cartão) ---------- */
+let cardFrom = null;
+function renderErrs() {
+  const sel = $("#eWk"), v = sel.value || String(cw());
+  sel.innerHTML = WEEKS.map(w => `<option value="${w.n}">Semana ${w.n}</option>`).join(""); sel.value = v;
+  const L = S.errs.slice().reverse();
+  $("#errCount").textContent = L.length ? `${L.length} ${L.length === 1 ? "anotação" : "anotações"}` : "";
+  $("#eList").innerHTML = L.length ? L.map(e => e.id === cardFrom ? `<li class="mk"><span class="ew">Novo cartão, semana ${e.w}</span><div class="mkf"><input type="text" id="mkQ" aria-label="Pergunta do cartão" placeholder="Pergunta"><textarea id="mkA" aria-label="Resposta do cartão" placeholder="Resposta certa">${esc(e.t)}</textarea><p class="lbl" id="mkMsg"></p><div class="wbtns">${sample ? `<button class="btn" id="mkAi">Sugerir com o Claude</button>` : ""}<button class="btn pri" id="mkOk">Salvar cartão</button><button class="btn" id="mkNo">Cancelar</button></div></div></li>`
+    : `<li><span class="ew">Semana ${e.w}, ${fmt(e.d)}${e.c ? ", virou cartão" : ""}</span><span>${esc(e.t)}</span><span class="ebtn">${e.c ? "" : `<button class="btn x" data-mk="${esc(e.id)}">Virar cartão</button>`}<button class="btn x" data-id="${esc(e.id)}" aria-label="Apagar anotação">Apagar</button></span></li>`).join("")
+    : `<li class="empty">Nada anotado ainda. Anote só o que errou, com a forma certa ao lado. Depois, transforme a anotação em cartão para ela voltar na revisão.</li>`;
+  $$("#eList button[data-id]").forEach(b => b.onclick = () => { S.errs = S.errs.filter(x => x.id !== b.dataset.id); save(); renderErrs(); });
+  $$("#eList button[data-mk]").forEach(b => b.onclick = () => { cardFrom = b.dataset.mk; renderErrs(); $("#mkQ").focus(); });
+  const e = S.errs.find(x => x.id === cardFrom); if (!e) return;
+  $("#mkNo").onclick = () => { cardFrom = null; renderErrs(); };
+  $("#mkOk").onclick = () => {
+    const qq = $("#mkQ").value.trim(), aa = $("#mkA").value.trim();
+    if (!qq || !aa) { $("#mkMsg").textContent = "Escreva a pergunta e a resposta."; return; }
+    const id = "u" + Date.now().toString(36); S.custom = (S.custom || []).concat([{ id, w: e.w, q: qq.slice(0, 300), a: aa.slice(0, 600), en: "" }]); S.cards[id] = { b: 1, due: today(), f: 0 }; e.c = true; cardFrom = null;
+    save(); renderErrs(); renderBoxes(); renderToday(); if (!q.length) renderCard();
+  };
+  const ai = $("#mkAi"); if (ai) ai.onclick = async () => {
+    ai.disabled = true; $("#mkMsg").textContent = "Pensando…";
+    try { const o = await sample.json(`Transforme esta anotação de erro de um estudante de finanças num cartão de revisão. Responda só com JSON no formato {"q":"pergunta curta em português","a":"resposta correta em até 60 palavras"}. Anotação: """${e.t}"""`, { modelTier: "quick" }); if (o && o.q) { $("#mkQ").value = String(o.q).slice(0, 300); $("#mkA").value = String(o.a || "").slice(0, 600); $("#mkMsg").textContent = "Confira e ajuste antes de salvar."; } else $("#mkMsg").textContent = "Não veio no formato certo. Escreva você mesmo."; }
+    catch (er) { $("#mkMsg").textContent = aiErr(er) || "Cancelado."; }
+    ai.disabled = false;
+  };
+}
+function addErr(t, w) { t = String(t).trim(); if (!t) return; S.errs.push({ id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: today(), w: w || cw(), t: t.slice(0, 400) }); if (S.errs.length > 200) S.errs = S.errs.slice(-200); }
+$("#eForm").onsubmit = e => { e.preventDefault(); addErr($("#eTxt").value, +$("#eWk").value); $("#eTxt").value = ""; logAct(); save(); renderErrs(); renderHeat(); };
+$("#qErr").onsubmit = e => { e.preventDefault(); addErr($("#qErrIn").value, cw()); $("#qErrIn").value = ""; logAct(); save(); renderErrs(); renderHeat(); };
+
+/* ---------- trilha toda, materiais, Smart Fit, glossário ---------- */
+function renderTrail() {
+  const cur = curWeek();
+  $("#trail").innerHTML = PHASES.map(p => (p.n === 5 ? `<div class="ph ponte"><h3>Ponte: Mapa do crédito</h3><button class="trow${S.ponte ? " done" : ""}" id="trPonte"><span class="num tn" aria-hidden="true">◆</span><span><span class="tt">Como o ecossistema de crédito funciona</span><span class="tg">Quem empresta, quem investe, o que cada analista faz e onde estão as vagas. Leia antes da semana 17.</span></span><span class="td"><b>${S.ponte ? "Lido" : ""}</b>${S.ponte ? fmt(S.ponte) : "20 a 30 minutos"}</span></button></div>` : "") + `<div class="ph"><h3>Fase ${p.n}: ${esc(p.name)}</h3>${p.weeks.map(n => { const w = WEEKS[n - 1], r = weekRange(n), st = S.wk[n] ? "done" : (n === cur ? "cur" : ""); return `<button class="trow ${st}" data-w="${n}"><span class="num tn">${n}</span><span><span class="tt">${esc(w.t)}</span><span class="tg">${esc(w.g)}</span></span><span class="td"><b>${S.wk[n] ? "Concluída" : (n === cur ? "Agora" : "")}</b>${r.txt}</span></button>`; }).join("")}</div>`).join("");
+  $$("#trail .trow[data-w]").forEach(b => b.onclick = () => openWeek(+b.dataset.w));
+  $("#trPonte").onclick = irMapa;
+}
+function renderMat() {
+  const used = {}; WEEKS.forEach(w => w.d.forEach(it => { (Array.isArray(it[2]) ? it[2] : [it[2]]).forEach(k => { if (k && MAT[k]) (used[k] = used[k] || new Set()).add(w.n); }); }));
+  const rng = set => { const a = [...set].sort((x, y) => x - y), out = []; let s = a[0], p = a[0]; for (let i = 1; i <= a.length; i++) { if (a[i] === p + 1) { p = a[i]; continue; } out.push(s === p ? String(s) : (p === s + 1 ? s + " e " + p : s + " a " + p)); s = p = a[i]; } return out.join(", "); };
+  const row = (id, wk) => { const m = MAT[id]; return `<tr><td><a href="${m.u}" target="_blank" rel="noopener">${esc(m.t)}</a><span class="mm">${esc(m.s)}. ${esc(m.k.charAt(0).toUpperCase() + m.k.slice(1))}, ${esc(m.c)}, ${m.l}. ${wk === "opcional" ? "Opcional." : "Semana" + (/[ ,]/.test(wk) ? "s " : " ") + wk + "."}</span></td><td data-l="Fonte">${esc(m.s)}</td><td data-l="Formato">${esc(m.k)}</td><td data-l="Custo" class="nw">${esc(m.c)}</td><td data-l="Idioma" class="nw">${m.l}</td><td data-l="Semanas" class="nw">${wk}</td></tr>`; };
+  let h = "";
+  PHASES.forEach(p => { const ids = Object.keys(used).filter(id => { const m = Math.min(...used[id]); return m >= p.weeks[0] && m <= p.weeks[3]; }).sort((a, b) => Math.min(...used[a]) - Math.min(...used[b])); h += `<tr class="grp"><td colspan="6">Fase ${p.n}: ${esc(p.name)}</td></tr>` + ids.map(id => row(id, rng(used[id]))).join(""); });
+  h += `<tr class="grp"><td colspan="6">Extras</td></tr>` + EXTRA.map(id => row(id, "opcional")).join("");
+  $("#matTbl tbody").innerHTML = h;
+  $("#sfTbl tbody").innerHTML = SF.map(r => `<tr><td><b>${esc(r[0])}</b></td><td data-l="O que aconteceu">${esc(r[1])}</td><td data-l="Fonte" class="nw"><a href="${r[3]}" target="_blank" rel="noopener">${esc(r[2])}</a></td></tr>`).join("");
+}
+function renderGloss() {
+  const f = ($("#gBusca").value || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const L = GLOSS.filter(g => !f || g.join(" ").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(f));
+  $("#gTbl tbody").innerHTML = L.length ? L.map((g, i) => `<tr><td><b>${esc(g[0])}</b></td><td data-l="Em inglês" lang="en">${esc(g[1])} <button class="lnk spk" type="button" data-say="${esc(g[1])}">ouvir</button></td><td data-l="O que é">${esc(g[2])}</td></tr>`).join("") : `<tr><td colspan="3" class="empty">Nenhum termo com "${esc(f)}".</td></tr>`;
+  $("#gCount").textContent = `${L.length} de ${GLOSS.length} termos`;
+}
+$("#gBusca").addEventListener("input", renderGloss);
+$("#enTabs").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (!b) return; $$("#enTabs button").forEach(x => x.setAttribute("aria-pressed", x === b)); $$("#ingles [data-pane]").forEach(p => p.hidden = p.dataset.pane !== b.dataset.p); });
+
+/* ---------- vocabulário: glossário com revisão espaçada ---------- */
+const VINT = [0, 1, 3, 7, 15, 30];
+let vq = [], vi = 0, vshow = false, vfree = false;
+function vocDue() { const t = today(); const novos = GLOSS.map((g, i) => i).filter(i => !S.voc[i]).slice(0, 8); return GLOSS.map((g, i) => i).filter(i => S.voc[i] && S.voc[i].due <= t).concat(novos); }
+function vocStart(free) { vfree = !!free; vq = free ? GLOSS.map((g, i) => i).sort(() => Math.random() - 0.5).slice(0, 10) : vocDue().slice(0, 12); vi = 0; vshow = false; renderVoc(); }
+function vocGrade(ok) {
+  const i = vq[vi]; if (i === undefined) return;
+  if (!vfree) { const st = S.voc[i] || { b: 0 }; st.b = ok ? Math.min(5, st.b + 1) : 1; st.due = addDays(today(), VINT[st.b]); S.voc[i] = st; }
+  else if (!ok && S.voc[i]) { S.voc[i].b = 1; S.voc[i].due = addDays(today(), 1); }
+  logAct(); save(); vi++; vshow = false; renderVoc();
+}
+function renderVoc() {
+  const dom = Object.values(S.voc).filter(x => x.b >= 4).length, due = vocDue().length, el = $("#vocBody");
+  const stat = `<p class="lbl">${dom} de ${GLOSS.length} termos dominados (caixa 4 ou mais). ${due ? due + " para hoje, contando os novos." : "Nada para hoje."}</p>`;
+  if (!vq.length || vi >= vq.length) {
+    el.innerHTML = `<div class="card vcard"><div class="cq">${vq.length ? "Treino concluído." : "Como se diz em inglês?"}</div><p style="margin:0;color:var(--mut)">Você vê o termo em português, fala em inglês em voz alta e confere. Os que errar voltam amanhã.</p><div class="cbtn">${due ? `<button class="btn pri" id="vGo">Começar (${Math.min(due, 12)})</button>` : ""}<button class="btn" id="vFree">10 termos aleatórios</button></div></div>${stat}`;
+    const g = $("#vGo"); if (g) g.onclick = () => vocStart(false); $("#vFree").onclick = () => vocStart(true); vq = vq.length && vi >= vq.length ? vq : []; return;
+  }
+  const gl = GLOSS[vq[vi]];
+  el.innerHTML = `<div class="card vcard"><div class="ctag"><span>${vfree ? "treino livre" : "caixa " + ((S.voc[vq[vi]] || {}).b || "nova")}</span><span>faltam ${vq.length - vi}</span></div><div class="cq">${esc(gl[0])}</div><p style="margin:0;color:var(--mut)">${esc(gl[2])}</p>${vshow ? `<div class="ca"><p class="ven" lang="en">${esc(gl[1])}</p><button class="lnk spk" type="button" id="vSay">ouvir a pronúncia</button></div>` : ""}<div class="cbtn">${vshow ? `<button class="btn" id="vNo">Errei</button><button class="btn pri" id="vYes">Acertei</button>` : `<button class="btn pri" id="vShow">Mostrar em inglês</button>`}</div></div>${stat}`;
+  if (vshow) { $("#vNo").onclick = () => vocGrade(false); $("#vYes").onclick = () => vocGrade(true); const sy = $("#vSay"); if (sy) sy.onclick = () => speak(gl[1], "en"); }
+  else $("#vShow").onclick = () => { vshow = true; renderVoc(); };
+}
+function renderFrases() {
+  $("#frBody").innerHTML = `<div class="tblw"><table class="tbl stack"><thead><tr><th>Quando usar</th><th>Em inglês</th></tr></thead><tbody>${FRASES.map(([q, f]) => `<tr><td><b>${esc(q)}</b></td><td data-l="Em inglês" lang="en">${esc(f)} <button class="lnk spk" type="button" data-say="${esc(f)}">ouvir</button></td></tr>`).join("")}</tbody></table></div><p class="lbl">Repita em voz alta até sair sem pensar. Elas servem para qualquer pergunta técnica.</p>`;
+}
+$("#frBody").addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, "en"); });
+$("#gTbl").addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, "en"); });
+
+/* ---------- sabatina ---------- */
+let scope = "week", chat = [], ctl = null, busy = false;
+function topic() {
+  const n = cw(), act = allCards().filter(c => c.w <= n);
+  if (scope === "phase") { const p = PHASES[WEEKS[n - 1].p - 1], ws = p.weeks.filter(x => x <= n); return { title: `Fase ${p.n}: ${p.name} (semanas ${ws.join(", ")})`, goal: ws.map(x => WEEKS[x - 1].t).join("; "), qs: ws.flatMap(x => WEEKS[x - 1].q), cards: act.filter(c => ws.includes(c.w)) }; }
+  if (scope === "weak") { let L = act.filter(c => S.cards[c.id] && S.cards[c.id].f > 0).sort((a, b) => S.cards[b.id].f - S.cards[a.id].f).slice(0, 8); if (!L.length) L = act.filter(c => !S.cards[c.id] || S.cards[c.id].b <= 2).slice(-8); return { title: "Os pontos em que o aluno mais erra", goal: "", qs: [], cards: L }; }
+  if (scope === "all") { const step = Math.max(1, Math.floor(act.length / 16)); return { title: `Tudo até a semana ${n}`, goal: "", qs: [], cards: act.filter((c, i) => i % step === 0).slice(0, 16) }; }
+  const w = WEEKS[n - 1]; return { title: `Semana ${w.n}: ${w.t}`, goal: w.g, qs: w.q, cards: act.filter(c => c.w === w.n) };
+}
+function rules() {
+  const t = topic(), errs = S.errs.slice(-8).map(e => e.t);
+  return `Você é um tutor socrático exigente. O aluno é um estudante brasileiro de Administração que se prepara para entrevistas de crédito, private credit, DCM, ECM, private equity e M&A.
+Tema da sabatina: ${t.title}.
+${t.goal ? "Objetivo: " + t.goal + "\n" : ""}Conteúdo de referência (o que ele já estudou):
+${t.cards.map(c => "- P: " + c.q + " | R: " + c.a).join("\n")}
+${t.qs.length ? "Perguntas-chave do tema: " + t.qs.join(" | ") + "\n" : ""}${errs.length ? "Erros recentes do caderno dele: " + errs.join(" | ") + "\n" : ""}
+Regras:
+1. Faça uma pergunta por mensagem e pare. Nenhuma dica depois da pergunta.
+2. Prefira perguntas que o façam prever um efeito, explicar o porquê, achar o erro numa afirmação plausível ou aplicar a ideia a um caso novo. Use a Smart Fit quando couber (academias, aluguéis e IFRS 16, debêntures quirografárias, IPO de 2021, saída do Pátria em block trades).
+3. A partir da segunda mensagem, comece com um veredito: "Certo.", "Parcial." ou "Errado.", e uma frase do porquê.
+4. Se estiver errado ou vago, não dê a resposta: faça uma pergunta mais estreita que exponha a contradição. Só explique direto depois de duas tentativas erradas, e então reteste a mesma ideia por outro ângulo.
+5. Se estiver certo, às vezes desafie ("e se...?") para ver se ele sustenta a resposta.
+6. Sem elogios. Português, com o termo em inglês entre parênteses quando for o usado em entrevista.
+7. No máximo 110 palavras por mensagem.
+8. Se o aluno escrever "fim", resuma em 4 linhas: o que ele domina, o que ainda falha e quais cartões revisar.`;
+}
+function addMsg(who, txt, cls) { const d = document.createElement("div"); d.className = "msg" + (cls ? " " + cls : ""); const b = document.createElement("b"); b.textContent = who; const p = document.createElement("span"); p.textContent = txt; d.append(b, p); $("#sbLog").append(d); $("#sbLog").scrollTop = $("#sbLog").scrollHeight; return p; }
+function setBusy(v) { busy = v; $("#sbSend").disabled = v; $("#sbStart").disabled = v || sample === undefined; $("#sbStop").hidden = !v; }
+async function ask() {
+  if (!sample) return;
+  ctl = new AbortController(); const out = addMsg("Claude", "Pensando…"); setBusy(true);
+  try { const r = await sample(chat, { cache: false, signal: ctl.signal, modelTier: "default", onText: ({ text }) => { out.textContent = text; } }); out.textContent = r.text; chat.push({ role: "assistant", content: r.text }); if (chat.length > 26) chat = [chat[0]].concat(chat.slice(-20)); $("#sbComp").hidden = false; $("#sbIn").focus(); }
+  catch (e) { const keep = e && e.text, m = aiErr(e); out.textContent = (keep ? keep + "\n\n" : "") + (m || "(interrompido)"); if (keep) chat.push({ role: "assistant", content: keep }); }
+  setBusy(false);
+}
+$("#scopes").addEventListener("click", e => { const b = e.target.closest("button[data-s]"); if (!b) return; scope = b.dataset.s; $$("#scopes button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderAI(); });
+$("#sbStart").onclick = () => { if (!sample) return; $("#sbLog").innerHTML = ""; chat = [{ role: "user", content: rules() + "\n\nComece agora com a primeira pergunta." }]; addMsg("Tema", topic().title, "sys"); ask(); };
+$("#sbStop").onclick = () => { if (ctl) ctl.abort(); };
+$("#sbSend").onclick = () => { const v = $("#sbIn").value.trim(); if (!v || busy || !chat.length) return; stopDict(); addMsg("Você", v, "me"); chat.push({ role: "user", content: v }); $("#sbIn").value = ""; logAct(); save(); renderHeat(); ask(); };
+$("#sbIn").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#sbSend").click(); } });
+async function copyText(t, btn, label, showEl) { try { await navigator.clipboard.writeText(t); btn.textContent = "Copiado"; } catch (e) { if (showEl) showEl.textContent = t; btn.textContent = "Selecione o texto e copie"; } setTimeout(() => { btn.textContent = label; }, 2200); }
+$("#sbCopy").onclick = () => copyText($("#sbFbTxt").value, $("#sbCopy"), "Copiar pedido", null);
+function renderAI() {
+  const note = $("#aiNote");
+  if (sample === undefined) { note.textContent = "Conectando ao Claude…"; $("#sbStart").disabled = true; return; }
+  if (!sample) { note.textContent = "O Claude não está disponível nesta visualização. O botão abaixo monta o pedido para você colar numa conversa."; $("#sbStart").hidden = true; $("#sbComp").hidden = true; $("#sbFb").hidden = false; const t = topic(); $("#sbFbTxt").value = `Me sabatina no modo socrático, uma pergunta por vez, sobre: ${t.title}.\n\nBase:\n${t.cards.map(c => "- " + c.q).join("\n")}`; $("#enAsk").textContent = "Copiar pedido de feedback"; return; }
+  note.textContent = "Escolha o escopo e comece. Na primeira vez, o Claude pede sua permissão; as perguntas usam o seu limite de uso do Claude."; $("#sbStart").hidden = false; $("#sbStart").disabled = busy; $("#sbFb").hidden = true; $("#enAsk").textContent = "Pedir feedback";
+}
+
+/* ---------- inglês ---------- */
+let enW = cw(), tLeft = 120, tInt = null;
+function renderEn() {
+  const w = WEEKS[enW - 1], sv = S.en[enW];
+  $("#enWk").textContent = `Semana ${enW} de ${NW}`; $("#enQ").textContent = w.en;
+  $("#enPrev").disabled = enW === 1; $("#enNext").disabled = enW === NW;
+  $("#enIn").value = sv && sv.a ? sv.a : "";
+  $("#enFb").textContent = sv && sv.fb ? sv.fb + "\n\n(" + fmt(sv.d) + ")" : "Responda à pergunta e peça feedback: nota de conteúdo e de inglês, o que faltou, correções e uma resposta modelo.";
+}
+function tRender() { $("#tmr").textContent = Math.floor(tLeft / 60) + ":" + String(tLeft % 60).padStart(2, "0"); }
+function tStop() { clearInterval(tInt); tInt = null; $("#tGo").textContent = "Iniciar"; }
+$("#tGo").onclick = () => { if (tInt) { tStop(); return; } if (tLeft <= 0) tLeft = 120; $("#tGo").textContent = "Pausar"; tInt = setInterval(() => { tLeft--; tRender(); if (tLeft <= 0) { tStop(); $("#tmr").textContent = "0:00"; } }, 1000); };
+$("#tReset").onclick = () => { tStop(); tLeft = 120; tRender(); };
+$("#enPrev").onclick = () => { if (enW > 1) { enW--; renderEn(); } };
+$("#enNext").onclick = () => { if (enW < NW) { enW++; renderEn(); } };
+$("#enSay").onclick = () => speak(WEEKS[enW - 1].en, "en");
+function enPrompt(a) {
+  return `Você é um coach de entrevistas de finanças para candidatos brasileiros (bancos de investimento, crédito, private equity) que respondem em inglês.
+Pergunta da entrevista: "${WEEKS[enW - 1].en}"
+Resposta do candidato (pode ter sido ditada; ignore erros óbvios de transcrição):
+"""${a}"""
+Responda em português, curto, exatamente nesta ordem, sem markdown:
+Conteúdo: nota de 1 a 5 e uma frase.
+Inglês: nota de 1 a 5 e uma frase.
+O que faltou ou estava errado: até 3 itens.
+Correções de inglês: até 4 itens no formato "você disse → diga".
+Resposta modelo em inglês: até 90 palavras, como alguém falaria, sem jargão inventado.`;
+}
+$("#enAsk").onclick = async () => {
+  const a = $("#enIn").value.trim(), fb = $("#enFb");
+  if (!a) { fb.textContent = "Escreva ou dite sua resposta primeiro."; return; }
+  stopDict();
+  if (!sample) { copyText(enPrompt(a), $("#enAsk"), "Copiar pedido de feedback", fb); return; }
+  const b = $("#enAsk"); b.disabled = true; fb.textContent = "Pensando…";
+  try { const r = await sample(enPrompt(a), { modelTier: "default", onText: ({ text }) => { fb.textContent = text; } }); fb.textContent = r.text; S.en[enW] = { a: a.slice(0, 1500), fb: r.text.slice(0, 2500), d: today() }; logAct(); save(); renderHeat(); }
+  catch (e) { const m = aiErr(e); fb.textContent = (e && e.text ? e.text + "\n\n" : "") + (m || "(interrompido)"); }
+  b.disabled = false;
+};
+
+/* ---------- ajustes ---------- */
+$("#startIn").value = S.start;
+$("#startIn").onchange = e => { if (e.target.value) { S.start = e.target.value; save(); renderAll(); } };
+let resetArm = false;
+$("#resetBtn").onclick = () => {
+  const b = $("#resetBtn");
+  if (!resetArm) { resetArm = true; b.textContent = "Clique de novo para apagar tudo"; b.style.borderColor = "var(--red)"; setTimeout(() => { resetArm = false; b.textContent = "Apagar todo o progresso"; b.style.borderColor = ""; }, 4000); return; }
+  resetArm = false; const st = S.start; S = blank(); S.start = st; syncCards(); view = 1; xpWeek = 0; q = []; save(); renderAll(); b.textContent = "Apagar todo o progresso"; b.style.borderColor = "";
+};
+
+function renderAll() { renderHeader(); drawMap(); renderToday(); renderWeek(); renderBoxes(); renderCard(); renderErrs(); renderTrail(); if (enW > NW) enW = NW; renderEn(); renderVoc(); statusMapa(); setStore(store); }
+
+syncCards(); renderMat(); renderGloss(); renderFrases(); renderVoc();
+ligarPlanilhas({ get: id => (S.sheets || {})[id] || null, set: (id, cells) => { S.sheets = S.sheets || {}; if (cells) S.sheets[id] = cells; else delete S.sheets[id]; save(); } });
+const mapa = () => montarMapa($("#mapaBody"), { lido: () => S.ponte || "", marcar: () => { S.ponte = S.ponte ? "" : today(); if (S.ponte) logAct(); save(); renderAll(); }, abrir17: () => openWeek(17), feito: () => { logAct(); save(); renderHeat(); } });
+mapa(); montarFerramentas($("#toolBody")); renderAll(); tRender(); renderAI();
+montarSimulado($("#simBody"), { getS: () => S, save, logAct, pool: () => allCards().filter(c => S.cards[c.id]), sample: () => sample, aiErr, wrong, addErr, stopDict, refresh: () => { renderBoxes(); renderCard(); renderErrs(); renderToday(); } });
+
+/* ---------- recursos do Claude ---------- */
+const C = window.claude;
+if (!C || !C.use) { sample = null; renderAI(); setStore("local"); }
+else {
+  C.use("sample").then(s => { sample = s || null; renderAI(); renderErrs(); }).catch(() => { sample = null; renderAI(); });
+  C.use("dictation").then(d => { if (d) { dict = d; setupDict(); } }).catch(() => {});
+  C.use("tts").then(t => { if (t) { tts = t; ligarVoz(t); document.documentElement.classList.add("has-tts"); xpWeek = 0; renderWeek(); mapa(); } }).catch(() => {});
+  C.use("db").then(async db => {
+    if (!db) { setStore("local"); return; }
+    const r = db.doc("state/main"); let settled = false;
+    const t = setTimeout(() => { if (!settled) setStore("lento"); }, 10000);
+    try {
+      const snap = await r.get(); settled = true; clearTimeout(t); ref = r;
+      if (snap.exists) { const o = snap.data(); if (o && o.v === 1 && (o.updated || 0) > (S.updated || 0)) { S = Object.assign(blank(), JSON.parse(JSON.stringify(o))); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} $("#startIn").value = S.start; syncCards(); view = cw(); enW = cw(); xpWeek = 0; q = []; setStore("conta"); renderAll(); } else { setStore("conta"); if ((S.updated || 0) > ((o && o.updated) || 0)) push(); } }
+      else { setStore("conta"); if (S.updated) push(); }
+    } catch (e) { settled = true; clearTimeout(t); ref = null; setStore("local"); }
+  }).catch(() => setStore("local"));
+}
