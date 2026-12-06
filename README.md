@@ -1,6 +1,9 @@
 # Trilha de crédito, valuation e deals
 
-Site de estudo de 20 semanas para entrevistas de crédito, private credit, DCM, ECM, private equity e M&A. Publicado como artifact do Claude (mesmo link de sempre).
+Site de estudo de 20 semanas para entrevistas de crédito, private credit, DCM, ECM, private equity e M&A.
+
+- **No Claude** (versão completa): https://claude.ai/artifact/XCdg7TCepyxY7JGSvMz7bi, com sabatina, correção do simulado, feedback de inglês, narração, ditado e progresso salvo na conta.
+- **No GitHub Pages**: https://matheusserroni-88.github.io/trilha-credito-deals/, com tudo o que não depende do Claude. O progresso fica salvo no navegador e não se mistura com o da versão do Claude; nas partes de IA, a página oferece copiar o pedido para colar numa conversa.
 
 ## As fases
 
