@@ -280,3 +280,4 @@ kbd{font-family:ui-monospace,Menlo,monospace;font-size:12px;border:1.5px solid c
 .btn.pri:hover{background:var(--ink);color:var(--bg);opacity:.86}
 .qz-op:hover{background:var(--pan)}.qz-op.ok:hover{background:var(--ink)}
 @media (hover:none) and (pointer:coarse){kbd{display:none}#uAtalhos,.keys{display:none}}
+.mgrid .wbtns{margin-top:10px}.mgrid .wbtns+.wbtns{margin-top:8px}

@@ -1,5 +1,5 @@
 /* Gerado por tools/gerar_sw.py. Não edite à mão: rode o script depois de mudar o site. */
-const VERSAO = "trilha-cf3af69d58c5";
+const VERSAO = "trilha-f3702b616251";
 const ARQUIVOS = [
   "./",
   "css/app.css",
