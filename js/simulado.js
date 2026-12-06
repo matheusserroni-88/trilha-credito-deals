@@ -1,6 +1,7 @@
 /* Simulado de entrevista: perguntas sorteadas dos cartões liberados, com tempo, correção pelo Claude
    (ou autocorreção) e os erros indo para o caderno e de volta para a caixa 1. */
 import { esc, num, today, fmt, shuffle } from "./util.js";
+import { abrirNoClaude } from "./nativo.js";
 
 let ctx, root, cfg = { n: 8, sec: 90, en: false }, it = [], i = 0, left = 0, tick = null;
 
@@ -26,7 +27,7 @@ function pergunta() {
   root.innerHTML = `<div class="sim"><div class="sim-top"><span>Pergunta ${i + 1} de ${it.length}</span><span class="num sim-t" id="simT"></span></div>
    <p class="sim-qq">${esc(x.c.q)}</p>
    <textarea id="simIn" aria-label="Sua resposta" placeholder="${cfg.en ? "Answer in English" : "Sua resposta"}"></textarea><div class="partial" data-for="simIn"></div>
-   <div class="wbtns"><button class="btn pri" id="simNext">${i + 1 < it.length ? "Próxima" : "Terminar"}</button><button class="btn mic" data-t="simIn" aria-pressed="false">Ditar</button><button class="btn" id="simStop">Encerrar</button></div></div>`;
+   <div class="wbtns"><button class="btn pri" id="simNext">${i + 1 < it.length ? "Próxima" : "Terminar"}</button><button class="btn mic" data-t="simIn" data-lang="${cfg.en ? "en-US" : "pt-BR"}" aria-pressed="false">Ditar</button><button class="btn" id="simStop">Encerrar</button></div></div>`;
   const t = root.querySelector("#simT"), show = () => { t.textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); t.classList.toggle("late", left <= 10); };
   show(); clearInterval(tick);
   tick = setInterval(() => { left--; show(); if (left <= 0) proxima(); }, 1000);
@@ -58,7 +59,9 @@ ${it.map((x, k) => `${k + 1}. Pergunta: ${x.c.q}\nReferência: ${x.c.a}\nRespost
 function autocorrecao(msg) {
   root.innerHTML = `<div class="sim"><p class="lbl">${esc(msg)}</p>${it.map((x, k) => `<div class="sim-r"><p class="sim-rq">${k + 1}. ${esc(x.c.q)}</p><p><b>Você:</b> ${esc(x.r || "(em branco)")}</p><p class="ref"><b>Referência:</b> ${esc(x.c.a)}</p>
    <div class="scopes" data-k="${k}">${["Errei", "Parcial", "Acertei"].map((l, n) => `<button class="btn" data-n="${n}" aria-pressed="${x.nota === n}">${l}</button>`).join("")}</div></div>`).join("")}
-   <div class="wbtns"><button class="btn pri" id="simRes">Ver resultado</button></div></div>`;
+   <div class="wbtns"><button class="btn pri" id="simRes">Ver resultado</button>${ctx.sample() ? "" : `<button class="btn" id="simClaude">Pedir correção ao Claude</button>`}</div></div>`;
+  const pc = root.querySelector("#simClaude");
+  if (pc) pc.onclick = () => abrirNoClaude(`Corrija este simulado de entrevista técnica de finanças (crédito, private equity, DCM, ECM e M&A). Para cada item, dê nota 0, 1 ou 2 (2: correta e completa o bastante para uma entrevista; 1: parcial ou imprecisa; 0: errada ou em branco), um comentário de uma frase e o que faltou. Seja exigente e não elogie.${cfg.en ? " Respondi em inglês: aponte também um erro de inglês por item, se houver." : ""} No fim, diga os 2 temas que eu devo revisar primeiro.\n\nItens:\n${it.map((x, k) => `${k + 1}. Pergunta: ${x.c.q}\nReferência: ${x.c.a}\nMinha resposta: ${x.r || "(em branco)"}`).join("\n\n")}`, pc);
   root.querySelectorAll(".scopes[data-k] button").forEach(b => b.onclick = () => { const k = +b.parentElement.dataset.k; it[k].nota = +b.dataset.n; b.parentElement.querySelectorAll("button").forEach(z => z.setAttribute("aria-pressed", z === b)); });
   root.querySelector("#simRes").onclick = () => { if (it.some(x => x.nota === null)) { root.querySelector(".lbl").textContent = "Marque todas as respostas antes de ver o resultado."; return; } resultado(); };
 }

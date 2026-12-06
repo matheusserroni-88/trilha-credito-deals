@@ -25,7 +25,7 @@ const FATOS = [
   ["Onde o mercado cresceu", "O número de gestoras focadas em crédito privado quase triplicou desde 2019, e os FIDCs passaram de R$ 1 trilhão de patrimônio em julho de 2026. O crescimento veio com mais atraso em parte das carteiras: em agosto, 15% de uma amostra de FIDCs tinham inadimplência acima de 10% do patrimônio.", ["anbimag", "asa", "inv"]]
 ];
 
-const SEG = [
+export const SEG = [
   { n: "Crédito corporativo e risco em banco", o: "Decide quanto o banco empresta a cada empresa, com que garantias e prazos, e acompanha a carteira.",
     q: "Áreas de crédito dos bancos grandes e médios.",
     d: "Lê balanços e projeções, escreve a proposta de crédito, atribui rating interno, defende no comitê e revisa os limites todo ano.",

@@ -4,12 +4,22 @@ import { PHASES, MAT, EXTRA, WEEKS, CARDS, SF } from "./conteudo.js";
 import { montarExplicador, ligarVoz } from "./explicadores.js";
 import { montarFerramentas, TOOLS_BY_WEEK, toolName, ligarPlanilhas } from "./ferramentas.js";
 import { montarMapa, statusMapa } from "./ecossistema.js";
+import { criarVoz, criarDitado, abrirNoClaude } from "./nativo.js";
+import { montarContas, novoProblema } from "./contas.js";
+import { abrirQuiz } from "./quiz.js";
+import { abrirAudio } from "./audio.js";
+import { desenharPainel } from "./painel.js";
+import { iniciarSessao } from "./sessao.js";
+import { abrirBusca } from "./busca.js";
+import { iniciarTema, imprimirSemana, imprimirFase, iniciarBackup, iniciarLembrete, abrirAtalhos } from "./extras.js";
+import { iniciarPWA } from "./pwa.js";
+import { painelAberto } from "./ui.js";
 import { montarSimulado } from "./simulado.js";
 import { GLOSS, FRASES } from "./glossario.js";
 
 /* ---------- estado ---------- */
 const KEY = "trilha-credito-deals-v1";
-const blank = () => ({ v: 1, start: "2026-12-07", done: {}, wk: {}, cards: {}, errs: [], en: {}, custom: [], log: {}, sims: [], voc: {}, sheets: {}, ponte: "", updated: 0 });
+const blank = () => ({ v: 1, start: "2026-12-07", done: {}, wk: {}, cards: {}, errs: [], en: {}, custom: [], log: {}, sims: [], voc: {}, sheets: {}, ponte: "", contas: {}, quiz: { best: 0, hist: [] }, updated: 0 });
 let S = blank();
 try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 1) S = Object.assign(blank(), o); } } catch (e) {}
 
@@ -68,6 +78,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest(".mic"); if (!b || !dict) return;
   if (listening) { dict.stop().catch(() => {}); return; }
   dTarget = document.getElementById(b.dataset.t);
+  if (dict.lingua) dict.lingua(b.dataset.lang || "pt-BR");
   dict.start().catch(err => { if (err && err.code === "not_granted") document.documentElement.classList.remove("has-dict"); });
 });
 function setupDict() {
@@ -176,12 +187,13 @@ function renderWeek() {
   let h = `<div class="days">`;
   w.d.forEach((it, k) => { const id = tid(n, k), dn = !!S.done[id]; h += `<div class="day${dn ? " done" : ""}"><div class="dl">${it[0]}</div><div class="dt">${esc(it[1])}</div><div class="act">${matLinks(it, "mlink")}<input type="checkbox" id="cb-${id}" data-id="${id}" ${dn ? "checked" : ""} aria-label="${it[0]} feito"></div></div>`; });
   h += `</div><div class="qs"><b>Antes de concluir, responda sem olhar:</b><ol>${w.q.map(x => `<li>${esc(x)}</li>`).join("")}</ol><p class="wen">Inglês da semana: <q lang="en">${esc(w.en)}</q></p></div>`;
-  h += `<div class="wkb"><button class="btn" id="wPrev" ${n === 1 ? "disabled" : ""}>Semana anterior</button><button class="btn" id="wNext" ${n === NW ? "disabled" : ""}>Próxima semana</button>${tools.map(t => `<button class="btn" data-tool="${t}">Ferramenta: ${esc(toolName(t))}</button>`).join("")}`;
+  h += `<div class="wkb"><button class="btn" id="wPrev" ${n === 1 ? "disabled" : ""}>Semana anterior</button><button class="btn" id="wNext" ${n === NW ? "disabled" : ""}>Próxima semana</button><button class="btn" id="wPrint">Imprimir folha da semana</button>${tools.map(t => `<button class="btn" data-tool="${t}">Ferramenta: ${esc(toolName(t))}</button>`).join("")}`;
   if (S.wk[n]) h += `<button class="btn" id="wReopen">Reabrir a semana</button>`; else if (n === cur) h += `<button class="btn pri" id="wFin">Concluir a semana ${n}</button>`;
   $("#wkBody").innerHTML = h + `</div>`;
   $$("#wkBody input[type=checkbox]").forEach(cb => cb.onchange = () => { const id = cb.dataset.id; if (cb.checked) { S.done[id] = today(); logAct(); } else delete S.done[id]; save(); renderAll(); });
   $("#wPrev").onclick = () => { if (view > 1) { view--; renderWeek(); } };
   $("#wNext").onclick = () => { if (view < NW) { view++; renderWeek(); } };
+  $("#wPrint").onclick = () => imprimirSemana(view, CTX);
   $$("#wkBody [data-tool]").forEach(b => b.onclick = () => { montarFerramentas($("#toolBody"), b.dataset.tool); $("#ferramentas").scrollIntoView({ behavior: "smooth", block: "start" }); });
   const f = $("#wFin"); if (f) f.onclick = () => finishWeek(n);
   const ro = $("#wReopen"); if (ro) ro.onclick = () => { delete S.wk[n]; view = n; save(); renderAll(); };
@@ -206,10 +218,13 @@ function renderCard() {
   }
   const c = q[qi], st = S.cards[c.id] || { b: 1 }, left = q.length - qi;
   el.innerHTML = `<div class="ctag"><span>Semana ${c.w}${String(c.id).startsWith("u") ? ", criado por você" : ""}${practice ? ", prática livre" : ", caixa " + st.b}</span><span>faltam ${left}</span></div><div class="cq">${esc(c.q)}</div>${shown ? `<div class="ca"><p>${esc(c.a)}</p>${c.en ? `<p class="en"><b>Em inglês:</b> <span lang="en">${esc(c.en)}</span> <button class="lnk spk" id="cSay" type="button">ouvir</button></p>` : ""}</div>` : ""}<div class="cbtn">${shown ? `<button class="btn" id="cNo">Errei</button><button class="btn pri" id="cYes">Acertei</button>` : `<button class="btn pri" id="cShow">Mostrar resposta</button>`}</div>`;
-  if (shown) { $("#cNo").onclick = () => grade(false); $("#cYes").onclick = () => grade(true); const sy = $("#cSay"); if (sy) sy.onclick = () => speak(c.en, "en"); }
-  else $("#cShow").onclick = () => { shown = true; renderCard(); };
+  if (escrever()) { const ca = el.querySelector(".ca"); if (shown && ca) ca.insertAdjacentHTML("beforebegin", `<div class="c-mine"><b>Você escreveu:</b> ${minha ? esc(minha) : "<i>nada</i>"}</div>`); else if (!shown) { const cq = el.querySelector(".cq"); cq.insertAdjacentHTML("afterend", `<textarea class="c-in" id="cMine" aria-label="Sua resposta antes de ver" placeholder="Escreva sua resposta, depois mostre a referência"></textarea>`); const ta = $("#cMine"); ta.value = minha; ta.oninput = () => { minha = ta.value; }; } }
+  if (shown) { $("#cNo").onclick = () => { minha = ""; grade(false); }; $("#cYes").onclick = () => { minha = ""; grade(true); }; const sy = $("#cSay"); if (sy) sy.onclick = () => speak(c.en, "en"); }
+  else $("#cShow").onclick = () => { const ta = $("#cMine"); if (ta) minha = ta.value; shown = true; renderCard(); };
 }
 $("#card").tabIndex = -1;
+let minha = "";
+const escrever = () => { try { return localStorage.getItem("trilha-escrever") === "1"; } catch (e) { return false; } };
 document.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input,textarea,select,button,a")) return;
   if (!q.length || qi >= q.length) return;
@@ -346,10 +361,11 @@ $("#sbSend").onclick = () => { const v = $("#sbIn").value.trim(); if (!v || busy
 $("#sbIn").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#sbSend").click(); } });
 async function copyText(t, btn, label, showEl) { try { await navigator.clipboard.writeText(t); btn.textContent = "Copiado"; } catch (e) { if (showEl) showEl.textContent = t; btn.textContent = "Selecione o texto e copie"; } setTimeout(() => { btn.textContent = label; }, 2200); }
 $("#sbCopy").onclick = () => copyText($("#sbFbTxt").value, $("#sbCopy"), "Copiar pedido", null);
+$("#sbOpen").onclick = () => abrirNoClaude($("#sbFbTxt").value, $("#sbOpen"));
 function renderAI() {
   const note = $("#aiNote");
   if (sample === undefined) { note.textContent = "Conectando ao Claude…"; $("#sbStart").disabled = true; return; }
-  if (!sample) { note.textContent = "O Claude não está disponível nesta visualização. O botão abaixo monta o pedido para você colar numa conversa."; $("#sbStart").hidden = true; $("#sbComp").hidden = true; $("#sbFb").hidden = false; const t = topic(); $("#sbFbTxt").value = `Me sabatina no modo socrático, uma pergunta por vez, sobre: ${t.title}.\n\nBase:\n${t.cards.map(c => "- " + c.q).join("\n")}`; $("#enAsk").textContent = "Copiar pedido de feedback"; return; }
+  if (!sample) { note.textContent = "Fora do Claude, a sabatina roda numa conversa nova: o botão monta o pedido com as regras e o conteúdo do escopo e abre o Claude."; $("#sbStart").hidden = true; $("#sbComp").hidden = true; $("#sbFb").hidden = false; $("#sbFbTxt").value = rules() + "\n\nComece agora com a primeira pergunta."; $("#enAsk").textContent = "Pedir feedback no Claude"; return; }
   note.textContent = "Escolha o escopo e comece. Na primeira vez, o Claude pede sua permissão; as perguntas usam o seu limite de uso do Claude."; $("#sbStart").hidden = false; $("#sbStart").disabled = busy; $("#sbFb").hidden = true; $("#enAsk").textContent = "Pedir feedback";
 }
 
@@ -385,7 +401,7 @@ $("#enAsk").onclick = async () => {
   const a = $("#enIn").value.trim(), fb = $("#enFb");
   if (!a) { fb.textContent = "Escreva ou dite sua resposta primeiro."; return; }
   stopDict();
-  if (!sample) { copyText(enPrompt(a), $("#enAsk"), "Copiar pedido de feedback", fb); return; }
+  if (!sample) { fb.textContent = enPrompt(a); abrirNoClaude(enPrompt(a), $("#enAsk")); return; }
   const b = $("#enAsk"); b.disabled = true; fb.textContent = "Pensando…";
   try { const r = await sample(enPrompt(a), { modelTier: "default", onText: ({ text }) => { fb.textContent = text; } }); fb.textContent = r.text; S.en[enW] = { a: a.slice(0, 1500), fb: r.text.slice(0, 2500), d: today() }; logAct(); save(); renderHeat(); }
   catch (e) { const m = aiErr(e); fb.textContent = (e && e.text ? e.text + "\n\n" : "") + (m || "(interrompido)"); }
@@ -402,21 +418,50 @@ $("#resetBtn").onclick = () => {
   resetArm = false; const st = S.start; S = blank(); S.start = st; syncCards(); view = 1; xpWeek = 0; q = []; save(); renderAll(); b.textContent = "Apagar todo o progresso"; b.style.borderColor = "";
 };
 
-function renderAll() { renderHeader(); drawMap(); renderToday(); renderWeek(); renderBoxes(); renderCard(); renderErrs(); renderTrail(); if (enW > NW) enW = NW; renderEn(); renderVoc(); statusMapa(); setStore(store); }
+function renderAll() { renderHeader(); drawMap(); renderToday(); renderWeek(); renderBoxes(); renderCard(); renderErrs(); renderTrail(); if (enW > NW) enW = NW; renderEn(); renderVoc(); statusMapa(); renderPainel(); setStore(store); }
 
 syncCards(); renderMat(); renderGloss(); renderFrases(); renderVoc();
 ligarPlanilhas({ get: id => (S.sheets || {})[id] || null, set: (id, cells) => { S.sheets = S.sheets || {}; if (cells) S.sheets[id] = cells; else delete S.sheets[id]; save(); } });
+const irPara = sel => { const e = $(sel); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); };
+const CTX = {
+  getS: () => S, save, logAct, cw, allCards, pool: () => allCards().filter(c => S.cards[c.id]), due: () => dueList(), wrong,
+  refresh: () => renderAll(), openWeek, tts: () => tts, speak, ir: irPara,
+  ferramenta: id => { montarFerramentas($("#toolBody"), id); irPara("#ferramentas"); },
+  conta: id => { novoProblema(id); irPara("#contas"); },
+  substituir: n => { S = Object.assign(blank(), JSON.parse(JSON.stringify(n))); syncCards(); save(); view = cw(); enW = cw(); xpWeek = 0; montarContas($("#ctBody"), CTX); renderAll(); }
+};
+function renderPainel() { const el = $("#pnBody"); if (el) desenharPainel(el, CTX); }
+$("#qzAbrir").onclick = () => abrirQuiz(CTX);
+$("#auAbrir").onclick = () => abrirAudio(CTX);
+$("#cImp").onclick = () => imprimirFase(CTX);
+$("#sgIniciar").onclick = () => iniciarSessao(CTX);
+$("#uBusca").onclick = () => abrirBusca(CTX);
+$("#uAtalhos").onclick = abrirAtalhos;
+const cEsc = $("#cEscrever"); cEsc.checked = escrever(); cEsc.onchange = () => { try { localStorage.setItem("trilha-escrever", cEsc.checked ? "1" : "0"); } catch (e) {} renderCard(); };
+document.addEventListener("keydown", e => {
+  if (painelAberto() || e.altKey) return;
+  const digitando = e.target.closest && e.target.closest("input,textarea,select,[contenteditable]");
+  if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); abrirBusca(CTX); return; }
+  if (digitando || e.ctrlKey || e.metaKey) return;
+  if (e.key === "/") { e.preventDefault(); abrirBusca(CTX); } else if (e.key === "?") { e.preventDefault(); abrirAtalhos(); }
+});
+iniciarTema();
+montarContas($("#ctBody"), CTX);
+iniciarBackup(CTX);
+iniciarLembrete();
 const mapa = () => montarMapa($("#mapaBody"), { lido: () => S.ponte || "", marcar: () => { S.ponte = S.ponte ? "" : today(); if (S.ponte) logAct(); save(); renderAll(); }, abrir17: () => openWeek(17), feito: () => { logAct(); save(); renderHeat(); } });
-mapa(); montarFerramentas($("#toolBody")); renderAll(); tRender(); renderAI();
+mapa(); montarFerramentas($("#toolBody")); renderAll(); tRender(); renderAI(); iniciarPWA();
 montarSimulado($("#simBody"), { getS: () => S, save, logAct, pool: () => allCards().filter(c => S.cards[c.id]), sample: () => sample, aiErr, wrong, addErr, stopDict, refresh: () => { renderBoxes(); renderCard(); renderErrs(); renderToday(); } });
 
 /* ---------- recursos do Claude ---------- */
+function vozNativa() { if (tts) return; const t = criarVoz(); if (!t) return; tts = t; ligarVoz(t); document.documentElement.classList.add("has-tts"); xpWeek = 0; renderWeek(); mapa(); }
+function ditadoNativo() { if (dict) return; const d = criarDitado(); if (!d) return; dict = d; setupDict(); }
 const C = window.claude;
-if (!C || !C.use) { sample = null; renderAI(); setStore("local"); }
+if (!C || !C.use) { sample = null; renderAI(); setStore("local"); vozNativa(); ditadoNativo(); }
 else {
   C.use("sample").then(s => { sample = s || null; renderAI(); renderErrs(); }).catch(() => { sample = null; renderAI(); });
-  C.use("dictation").then(d => { if (d) { dict = d; setupDict(); } }).catch(() => {});
-  C.use("tts").then(t => { if (t) { tts = t; ligarVoz(t); document.documentElement.classList.add("has-tts"); xpWeek = 0; renderWeek(); mapa(); } }).catch(() => {});
+  C.use("dictation").then(d => { if (d) { dict = d; setupDict(); } else ditadoNativo(); }).catch(() => ditadoNativo());
+  C.use("tts").then(t => { if (t) { tts = t; ligarVoz(t); document.documentElement.classList.add("has-tts"); xpWeek = 0; renderWeek(); mapa(); } else vozNativa(); }).catch(() => vozNativa());
   C.use("db").then(async db => {
     if (!db) { setStore("local"); return; }
     const r = db.doc("state/main"); let settled = false;

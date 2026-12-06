@@ -2,8 +2,23 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha Crédito e Deals</title>
+<meta name="description" content="20 semanas para entrevistas de crédito, private credit, DCM, ECM, private equity e M&amp;A: explicadores animados, cartões com revisão espaçada, treino de contas, simulado e micro Excel.">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trilha">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Trilha de crédito, valuation e deals">
+<meta property="og:description" content="20 semanas para entrevistas de crédito, private credit, DCM, ECM, private equity e M&amp;A.">
+<meta property="og:image" content="https://matheusserroni-88.github.io/trilha-credito-deals/thumb.png">
+<meta property="og:url" content="https://matheusserroni-88.github.io/trilha-credito-deals/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
@@ -16,6 +31,7 @@
     <div>
       <h1>Trilha de crédito, valuation e deals</h1>
       <p class="sub">20 semanas de 30 a 45 minutos por dia, para entrevistas de crédito, private credit, DCM, ECM, private equity e M&amp;A, com a Smart Fit como caso que atravessa tudo. As últimas 4 aprofundam crédito.</p>
+      <div class="util"><button class="btn sm" id="uBusca" type="button">Buscar <kbd>/</kbd></button><button class="btn sm" id="uTema" type="button">Tema: automático</button><button class="btn sm" id="uAtalhos" type="button">Atalhos <kbd>?</kbd></button><button class="btn sm pri" id="uInst" type="button" hidden>Instalar app</button><span class="off-b" id="uOff" hidden>offline</span></div>
     </div>
     <div class="where" aria-live="polite">
       <div class="lbl">Semana</div>
@@ -51,12 +67,13 @@
         <form class="qerr" id="qErr"><input type="text" id="qErrIn" aria-label="Erro de hoje" placeholder="Ex.: confundi FCFF com FCFE"><button class="btn">Anotar</button></form>
       </div>
     </div>
+    <div class="wbtns hoje-acoes"><button class="btn pri" id="sgIniciar" type="button">Começar sessão guiada: 10 + 25 + 5 min</button><a class="btn" href="#contas">Treinar contas</a><a class="btn" href="#painel">Ver painel</a></div>
     <div class="const" id="constancia"></div>
   </div>
 </section>
 
 <nav class="nav" aria-label="Seções"><div class="in">
-  <a href="#semana">Semana</a><a href="#cartoes">Cartões</a><a href="#simulado">Simulado</a><a href="#sabatina">Sabatina</a><a href="#ingles">Inglês</a><a href="#ferramentas">Ferramentas</a><a href="#erros">Erros</a><a href="#trilha">Trilha toda</a><a href="#mapa">Mapa do crédito</a><a href="#materiais">Materiais</a><a href="#smartfit">Smart Fit</a><a href="#metodo">Método</a>
+  <a href="#semana">Semana</a><a href="#cartoes">Cartões</a><a href="#contas">Contas</a><a href="#simulado">Simulado</a><a href="#sabatina">Sabatina</a><a href="#ingles">Inglês</a><a href="#ferramentas">Ferramentas</a><a href="#erros">Erros</a><a href="#painel">Painel</a><a href="#trilha">Trilha toda</a><a href="#mapa">Mapa do crédito</a><a href="#materiais">Materiais</a><a href="#smartfit">Smart Fit</a><a href="#metodo">Método</a>
 </div></nav>
 
 <section class="band" id="semana"><div class="wrap">
@@ -76,11 +93,18 @@
     <div>
       <div class="card" id="card"></div>
       <p class="keys">Atalhos: espaço mostra a resposta, 1 = errei, 2 = acertei.</p>
+      <label class="chk"><input type="checkbox" id="cEscrever"> Escrever a resposta antes de ver (fixa mais)</label>
+      <div class="wbtns cmodos"><button class="btn" id="qzAbrir" type="button">Quiz relâmpago: 60 s</button><button class="btn spk" id="auAbrir" type="button">Ouvir cartões</button><button class="btn" id="cImp" type="button">Imprimir cartões da fase</button></div>
     </div>
   </div>
 </div></section>
 
-<section class="band" id="simulado" style="background:var(--pan)"><div class="wrap">
+<section class="band" id="contas" style="background:var(--pan)"><div class="wrap">
+  <div class="sh"><h2>Treino de contas</h2><span class="lbl">Problemas com números novos a cada vez, como caem na entrevista. Errou, veja a resolução passo a passo.</span></div>
+  <div id="ctBody"></div>
+</div></section>
+
+<section class="band" id="simulado"><div class="wrap">
   <div class="sh"><h2>Simulado de entrevista</h2><span class="lbl">Perguntas com tempo, sem consulta, como numa entrevista de verdade.</span></div>
   <div id="simBody"></div>
 </div></section>
@@ -101,8 +125,8 @@
     <div class="cbtns"><button class="btn pri" id="sbSend">Responder</button><button class="btn mic" data-t="sbIn" aria-pressed="false">Ditar</button></div>
   </div>
   <div class="fallback" id="sbFb" hidden>
-    <p style="margin:0">O Claude não está disponível nesta visualização. Copie o pedido abaixo e cole numa conversa com o Claude.</p>
-    <button class="btn" id="sbCopy" style="margin-top:10px">Copiar pedido</button>
+    <p style="margin:0">Fora do Claude, a sabatina acontece numa conversa nova. "Abrir no Claude" copia o pedido abaixo e abre o claude.ai; se o texto não aparecer lá, é só colar.</p>
+    <div class="wbtns" style="margin-top:10px"><button class="btn pri" id="sbOpen">Abrir no Claude</button><button class="btn" id="sbCopy">Copiar pedido</button></div>
     <textarea id="sbFbTxt" readonly aria-label="Pedido para copiar"></textarea>
   </div>
 </div></section>
@@ -117,7 +141,7 @@
       <div class="tmr"><span class="num" id="tmr">2:00</span><button class="btn" id="tGo">Iniciar</button><button class="btn" id="tReset">Zerar</button><button class="btn spk" id="enSay">Ouvir a pergunta</button></div>
       <textarea id="enIn" aria-label="Sua resposta em inglês" lang="en" placeholder="Fale ou escreva sua resposta em inglês"></textarea>
       <div class="partial" data-for="enIn"></div>
-      <div class="wbtns" style="margin-top:8px"><button class="btn pri" id="enAsk">Pedir feedback</button><button class="btn mic" data-t="enIn" aria-pressed="false">Ditar</button></div>
+      <div class="wbtns" style="margin-top:8px"><button class="btn pri" id="enAsk">Pedir feedback</button><button class="btn mic" data-t="enIn" data-lang="en-US" aria-pressed="false">Ditar</button></div>
     </div>
     <div>
       <p class="lbl" style="margin:0 0 6px">Feedback</p>
@@ -144,6 +168,11 @@
     <button class="btn pri">Anotar</button>
   </form>
   <ul class="elist" id="eList"></ul>
+</div></section>
+
+<section class="band" id="painel"><div class="wrap">
+  <div class="sh"><h2>Painel</h2><span class="lbl">Onde você está forte, onde está fraco e o que fazer agora.</span></div>
+  <div id="pnBody"></div>
 </div></section>
 
 <section class="band" id="trilha"><div class="wrap">
@@ -180,9 +209,21 @@
       <div class="cfg"><label for="startIn">Início da trilha</label><input type="date" id="startIn"></div>
       <div class="danger"><button class="btn" id="resetBtn">Apagar todo o progresso</button></div>
     </div>
+    <div><h3>Levar o progresso para outro aparelho</h3><p>O progresso fica neste navegador. Exporte um arquivo e importe no outro aparelho, ou copie o código e cole lá.</p>
+      <div class="wbtns"><button class="btn" id="bkExp" type="button">Exportar arquivo</button><button class="btn" id="bkImp" type="button">Importar arquivo</button><input type="file" id="bkArq" accept="application/json,.json" hidden></div>
+      <div class="wbtns"><button class="btn" id="bkCop" type="button">Copiar código</button><button class="btn" id="bkCol" type="button">Colar código</button></div>
+      <p class="lbl" id="bkMsg"></p></div>
+    <div><h3>Lembrete diário</h3><p>Põe a trilha na sua agenda, no horário que funciona para você.</p>
+      <div class="cfg"><label for="lmHora">Horário</label><input type="time" id="lmHora" value="07:30"></div>
+      <div class="lm-dias" id="lmDias"></div>
+      <div class="wbtns"><button class="btn" id="lmIcs" type="button">Baixar para a agenda (.ics)</button><a class="btn" id="lmGoogle" target="_blank" rel="noopener">Abrir no Google Agenda</a></div></div>
   </div>
 </div></section>
 <footer><div class="wrap lbl">Feita para revisar aos poucos. Datas e números da Smart Fit vêm das fontes linkadas; confira a versão mais recente no site de RI antes de usar em entrevista.</div></footer>
+<div id="sessao" class="sessao" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="ovl" class="ovl" hidden></div>
+<div id="printArea" class="print-area" aria-hidden="true"></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -2,8 +2,25 @@
 
 Site de estudo de 20 semanas para entrevistas de crédito, private credit, DCM, ECM, private equity e M&A.
 
-- **No Claude** (versão completa): https://claude.ai/artifact/XCdg7TCepyxY7JGSvMz7bi, com sabatina, correção do simulado, feedback de inglês, narração, ditado e progresso salvo na conta.
-- **No GitHub Pages**: https://matheusserroni-88.github.io/trilha-credito-deals/, com tudo o que não depende do Claude. O progresso fica salvo no navegador e não se mistura com o da versão do Claude; nas partes de IA, a página oferece copiar o pedido para colar numa conversa.
+**Endereço:** https://matheusserroni-88.github.io/trilha-credito-deals/
+
+## O que esta versão faz
+
+- **App no celular e no computador:** dá para instalar (no iPhone, Compartilhar e depois "Adicionar à Tela de Início") e funciona offline.
+- **Semana a semana:** explicador animado com narração, os 5 blocos com material gratuito, perguntas para responder sem olhar e folha da semana para imprimir.
+- **Cartões com revisão espaçada:** opção de escrever a resposta antes de ver, quiz relâmpago de 60 segundos e cartões em áudio (pergunta, pausa para pensar, resposta e a frase em inglês) com a tela acesa.
+- **Treino de contas:** 20 tipos de problema com números novos a cada vez, da margem EBITDA ao ICSD e à cascata de um FIDC, com resolução passo a passo. Os tipos que você mais erra aparecem mais.
+- **Simulado de entrevista** com tempo e autocorreção; o botão "Pedir correção ao Claude" leva tudo para uma conversa nova.
+- **Sabatina e feedback de inglês:** fora do Claude, o botão monta o pedido completo e abre o claude.ai.
+- **Ferramentas com micro Excel:** 9 calculadoras, cada uma com a mesma conta montada em planilha, e a planilha livre.
+- **Painel:** domínio por fase, cartões por caixa, contas por tipo, simulados, onde você mais erra e o que fazer agora.
+- **Sessão guiada:** 10 minutos de cartões, 25 de bloco novo e 5 de caderno de erros, com contagem, aviso na troca e tela acesa.
+- **Busca em tudo** (tecla / ou Ctrl+K), atalhos (tecla ?), tema claro ou escuro, Mapa do crédito, materiais e dossiê da Smart Fit.
+- **Progresso:** fica no navegador. Para levar a outro aparelho, use "Exportar arquivo" ou "Copiar código" na seção Método. O lembrete diário vai para a agenda em .ics ou pelo Google Agenda.
+
+A voz e o ditado usam os do próprio navegador (Chrome e Edge no computador; Chrome e Safari no celular).
+
+Existe também uma versão dentro do Claude (https://claude.ai/artifact/XCdg7TCepyxY7JGSvMz7bi), com a sabatina e o feedback rodando na própria página e o progresso salvo na conta. Ela é separada: não recebeu as novidades desta versão, e o progresso das duas não se mistura.
 
 ## As fases
 
@@ -26,6 +43,18 @@ js/explicadores.js    20 explicadores animados (um por semana), o do Mapa do cr�
 js/ferramentas.js     9 calculadoras (covenant, ponte EV/IFRS 16, DCF, paper LBO, accretion/dilution, retorno de um empréstimo,
                       capacidade de dívida, dívida pelo ICSD e cascata de perdas), cada uma com o modo "Como fica no Excel"
 js/ecossistema.js     o Mapa do crédito (a ponte entre as semanas 16 e 17)
+js/contas.js          treino de contas: geradores de problema, conferência e resolução
+js/quiz.js            quiz relâmpago
+js/audio.js           cartões em áudio
+js/painel.js          painel de progresso
+js/sessao.js          sessão guiada
+js/busca.js           busca em tudo
+js/extras.js          tema, impressão, backup, lembrete e atalhos
+js/nativo.js          voz, ditado e tela acesa do navegador; atalho para abrir pedidos no Claude
+js/pwa.js             instalação, offline e aviso de versão nova
+js/ui.js              avisos e painéis sobrepostos
+sw.js                 service worker (gerado por tools/gerar_sw.py)
+manifest.webmanifest  dados do app instalável; ícones em icons/
 js/planilha.js        micro Excel: motor de fórmulas, os 9 modelos montados em células e a planilha livre
 js/simulado.js        simulado de entrevista com tempo e correção
 js/glossario.js       71 termos português e inglês e 18 frases prontas de entrevista
@@ -44,11 +73,15 @@ Uma seção só, com quatro abas: pergunta da semana (com tempo, ditado e feedba
 
 ## Onde o progresso fica
 
-Na base de dados do artifact, no documento `state/main`, visível só para o dono. Sem conta disponível, cai para o `localStorage` do navegador. O Claude consegue ler esse documento para montar revisões a partir dos seus erros.
+No `localStorage` do navegador, na chave `trilha-credito-deals-v1`. Nada sai do aparelho. Na versão do Claude, o progresso fica na base de dados do artifact, no documento `state/main`.
 
-## Recursos do Claude usados pela página
+## Recursos do navegador e do Claude
 
-`db` e `user` (progresso), `sample` (sabatina, simulado, feedback de inglês, sugestão de cartão), `tts` (narração dos explicadores e pronúncia em inglês), `dictation` (responder falando; só no Chrome e no app desktop). Fora do Claude, a página funciona sem esses recursos e oferece copiar os pedidos para colar numa conversa.
+Fora do Claude, a página usa a voz (`speechSynthesis`), o ditado (`SpeechRecognition`) e a tela acesa (`Wake Lock`) do navegador, e as partes de IA abrem uma conversa nova no claude.ai com o pedido pronto. Dentro do Claude, usa `db`, `user`, `sample`, `tts` e `dictation`.
+
+## Depois de editar
+
+Rode `python3 tools/gerar_sw.py`. Ele refaz o `sw.js` com a lista de arquivos e uma versão nova; sem isso, o app instalado continua mostrando a versão antiga. Quem estiver com o site aberto vê o aviso "Há uma versão nova" e atualiza com um toque.
 
 ## Rodar localmente
 

@@ -2,7 +2,7 @@
 import { esc, num, pct } from "./util.js";
 import { montarPlanilha } from "./planilha.js";
 
-const F = [
+export const F = [
  {id:"credito",nome:"Alavancagem e covenant",sem:[4,9,11,17,20],
   campos:[["e","EBITDA","R$ mi",1000],["d","Dívida bruta","R$ mi",3500],["c","Caixa","R$ mi",800],["j","Despesa de juros","R$ mi",420],["cov","Covenant: dívida líquida/EBITDA máxima","x",3.5],["q","Teste: queda do EBITDA","%",20]],
   calc(v){const dl=v.d-v.c,lev=dl/v.e,cob=v.e/v.j,folga=1-dl/(v.cov*v.e),e2=v.e*(1-v.q/100),lev2=dl/e2,cob2=e2/v.j;
