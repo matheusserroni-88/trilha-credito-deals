@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Trilha Crédito e Deals</title>
+<title>Trilha de crédito, valuation e deals</title>
 <meta name="description" content="20 semanas para entrevistas de crédito, private credit, DCM, ECM, private equity e M&amp;A: explicadores animados, cartões com revisão espaçada, treino de contas, simulado e micro Excel.">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#0a141d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -19,207 +19,278 @@
 <meta property="og:image" content="https://matheusserroni-88.github.io/trilha-credito-deals/thumb.png">
 <meta property="og:url" content="https://matheusserroni-88.github.io/trilha-credito-deals/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<script>(function(){try{var t=localStorage.getItem("trilha-tema")||"escuro",r=document.documentElement;r.dataset.theme=t==="claro"?"light":t==="auto"&&matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";}catch(e){}})();</script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="gLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7c58b"/><stop offset="1" stop-color="#e5874c"/></linearGradient></defs></svg>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<div class="app">
 
-<header class="band top">
-  <div class="wrap hd">
-    <div>
-      <h1>Trilha de crédito, valuation e deals</h1>
-      <p class="sub">20 semanas de 30 a 45 minutos por dia, para entrevistas de crédito, private credit, DCM, ECM, private equity e M&amp;A, com a Smart Fit como caso que atravessa tudo. As últimas 4 aprofundam crédito.</p>
-      <div class="util"><button class="btn sm" id="uBusca" type="button">Buscar <kbd>/</kbd></button><button class="btn sm" id="uTema" type="button">Tema: automático</button><button class="btn sm" id="uAtalhos" type="button">Atalhos <kbd>?</kbd></button><button class="btn sm pri" id="uInst" type="button" hidden>Instalar app</button><span class="off-b" id="uOff" hidden>offline</span></div>
-    </div>
-    <div class="where" aria-live="polite">
-      <div class="lbl">Semana</div>
-      <div class="num big" id="curNum">1</div>
-      <div class="of" id="curOf">de 20</div>
-      <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
-      <div class="lbl" id="progTxt">0 de 100 blocos feitos</div>
-    </div>
+<aside class="lado" aria-label="Navegação principal">
+  <div class="lado-cab">
+    <a class="marca" href="#hoje" aria-label="Trilha: ir para Hoje"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="url(#gLogo)"/><path d="M8.5 22.5 13.5 15l4.5 3.5 5.5-8" fill="none" stroke="#0a141d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.5" cy="22.5" r="2.5" fill="#0a141d"/><circle cx="23.5" cy="10.5" r="2.5" fill="#0a141d"/></svg><span class="marca-t"><b>Trilha</b></span></a>
+    <span class="lado-ac"><a class="ib-l" href="#ajustes" data-aba="ajustes" data-ico="settings" aria-label="Ajustes" title="Ajustes"></a><button class="ib-l" type="button" data-acao="tema" aria-label="Trocar tema"></button></span>
   </div>
-  <div class="wrap map" id="mapBox"><svg id="map" role="group" aria-label="Mapa da trilha com 20 semanas"></svg></div>
-  <p class="wrap cap" id="mapCap"></p>
+  <button class="busca-b" type="button" data-acao="busca" data-ico="search"><span>Buscar na trilha</span><kbd>/</kbd></button>
+  <a class="lado-prog" href="#trilha" aria-label="Ver a trilha toda">
+    <span class="lp-l"><span class="lp-n"><span class="rot">Semana</span><b class="js-cur">1</b><span class="js-of">de 20</span></span><span class="fogo js-fogo" hidden></span></span>
+    <span class="prog" aria-hidden="true"><i class="js-prog"></i></span>
+  </a>
+  <nav class="lado-nav" id="ladoNav" aria-label="Abas"></nav>
+  <div class="lado-pe">
+    <button class="lb pri" type="button" data-acao="instalar" data-ico="download" hidden>Instalar app</button>
+    <span class="off-b js-off" hidden>offline</span>
+  </div>
+</aside>
+
+<header class="topo" id="topo">
+  <a class="marca mini" href="#hoje" aria-label="Trilha: ir para Hoje"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="url(#gLogo)"/><path d="M8.5 22.5 13.5 15l4.5 3.5 5.5-8" fill="none" stroke="#0a141d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8.5" cy="22.5" r="2.5" fill="#0a141d"/><circle cx="23.5" cy="10.5" r="2.5" fill="#0a141d"/></svg></a>
+  <b class="topo-tit" id="topoTit">Trilha</b>
+  <span class="off-b js-off" hidden>offline</span>
+  <a class="fogo js-fogo" href="#hoje" hidden></a>
+  <button class="ib" type="button" data-acao="busca" data-ico="search" aria-label="Buscar"></button>
 </header>
 
-<section class="band today" id="hoje">
-  <div class="wrap">
-    <h2 style="font-size:clamp(28px,3.4vw,40px)">Hoje</h2>
-    <div class="tgrid">
-      <div class="tcol">
-        <div class="min"><span class="num">10</span>min</div>
-        <h3>Revisão primeiro</h3>
-        <p id="tRev">Carregando…</p>
-        <a class="btn" href="#cartoes">Ir para os cartões</a>
-      </div>
-      <div class="tcol">
-        <div class="min"><span class="num">25</span>min</div>
-        <h3>Bloco novo</h3>
-        <div id="tNext"></div>
-      </div>
-      <div class="tcol">
-        <div class="min"><span class="num">5</span>min</div>
-        <h3>Caderno de erros</h3>
-        <p>Só o que você errou ou não conseguiu explicar em voz alta.</p>
-        <form class="qerr" id="qErr"><input type="text" id="qErrIn" aria-label="Erro de hoje" placeholder="Ex.: confundi FCFF com FCFE"><button class="btn">Anotar</button></form>
-      </div>
+<main class="main" id="conteudo">
+
+<!-- ================= HOJE ================= -->
+<section class="view" id="hoje">
+  <div class="hero hoje-hero">
+    <div class="hh-cab"><p class="rot" id="hojeData">Hoje</p><h1 id="hojeTit">Bom dia.</h1></div>
+    <div class="anel" id="hojeAnel" aria-hidden="true"></div>
+    <div class="hh-corpo">
+      <p class="lede" id="hojeSub"></p>
+      <div class="wbtns"><button class="btn pri lg" id="sgIniciar" type="button" data-ico="play">Começar sessão guiada</button><span class="hh-dica">10 min de cartões, 25 de bloco novo e 5 de erros, com cronômetro.</span></div>
     </div>
-    <div class="wbtns hoje-acoes"><button class="btn pri" id="sgIniciar" type="button">Começar sessão guiada: 10 + 25 + 5 min</button><a class="btn" href="#contas">Treinar contas</a><a class="btn" href="#painel">Ver painel</a></div>
-    <div class="const" id="constancia"></div>
+  </div>
+
+  <div class="plano">
+    <article class="passo">
+      <div class="p-cab"><span class="p-n">1</span><div><p class="rot">10 min</p><h2>Revisão primeiro</h2></div></div>
+      <p id="tRev">Carregando…</p>
+      <div class="wbtns"><a class="btn" href="#cartoes" data-ico="layers">Ir para os cartões</a></div>
+    </article>
+    <article class="passo dest">
+      <div class="p-cab"><span class="p-n">2</span><div><p class="rot">25 min</p><h2>Bloco novo</h2></div></div>
+      <div id="tNext"></div>
+    </article>
+    <article class="passo">
+      <div class="p-cab"><span class="p-n">3</span><div><p class="rot">5 min</p><h2>Caderno de erros</h2></div></div>
+      <p>Só o que você errou ou não conseguiu explicar em voz alta.</p>
+      <form class="qerr" id="qErr"><input type="text" id="qErrIn" aria-label="Erro de hoje" placeholder="O que você errou?"><button class="btn">Anotar</button></form>
+    </article>
+  </div>
+
+  <div class="hoje-g">
+    <article class="caixa const" id="constancia"></article>
+    <a class="caixa mini-t" id="miniTrilha" href="#trilha" aria-label="Ver a trilha toda"></a>
+  </div>
+
+  <div class="atl-g">
+    <a class="atl" href="#contas" data-ico="calculator"><span><b>Treinar contas</b><small>Números novos a cada problema</small></span></a>
+    <button class="atl" type="button" id="hQuiz" data-ico="zap"><span><b>Quiz relâmpago</b><small>60 segundos, 4 opções</small></span></button>
+    <a class="atl" href="#simulado" data-ico="timer"><span><b>Simulado</b><small>Entrevista com tempo</small></span></a>
+    <a class="atl" href="#painel" data-ico="chart-column"><span><b>Ver painel</b><small>Forças e fraquezas</small></span></a>
   </div>
 </section>
 
-<nav class="nav" aria-label="Seções"><div class="in">
-  <a href="#semana">Semana</a><a href="#cartoes">Cartões</a><a href="#contas">Contas</a><a href="#simulado">Simulado</a><a href="#sabatina">Sabatina</a><a href="#ingles">Inglês</a><a href="#ferramentas">Ferramentas</a><a href="#erros">Erros</a><a href="#painel">Painel</a><a href="#trilha">Trilha toda</a><a href="#mapa">Mapa do crédito</a><a href="#materiais">Materiais</a><a href="#smartfit">Smart Fit</a><a href="#metodo">Método</a>
-</div></nav>
+<!-- ================= SEMANA ================= -->
+<section class="view" id="semana" hidden>
+  <div class="wsel" id="wSel" role="group" aria-label="Escolher a semana"></div>
+  <div class="hero wk" id="wkHead"></div>
+  <div class="seg-c wk-partes" id="wkPartes" role="tablist" aria-label="Partes da semana"></div>
+  <div class="wk-grid">
+    <div class="wk-xp"><div id="xpBox"></div></div>
+    <div class="wk-main" id="wkBody"></div>
+  </div>
+</section>
 
-<section class="band" id="semana"><div class="wrap">
-  <div class="sh"><h2>Semana</h2><span class="lbl">Seg a qui: conteúdo novo. Sexta: lab Smart Fit, inglês e sabatina.</span></div>
-  <div class="wk" id="wkHead"></div>
-  <div id="xpBox"></div>
-  <div id="wkBody"></div>
-</div></section>
+<!-- ================= TRILHA ================= -->
+<section class="view" id="trilha" hidden>
+  <header class="vh"><p class="rot">Estudar</p><h1>A trilha</h1><p class="lede">Cinco fases, vinte semanas. Toque numa estação para abrir a semana. A trilha anda pelo que você conclui, não pelo calendário.</p></header>
+  <div class="caixa mapa-c">
+    <div class="map" id="mapBox"><svg id="map" role="group" aria-label="Mapa da trilha com 20 semanas"></svg></div>
+    <p class="cap" id="mapCap"></p>
+  </div>
+  <div class="seg-c" id="trFiltro" role="group" aria-label="Mostrar a fase"></div>
+  <div class="trail" id="trail"></div>
+</section>
 
-<section class="band" id="cartoes"><div class="wrap">
-  <div class="sh"><h2>Cartões</h2><span class="lbl">Revisão espaçada: acertou, o cartão volta mais tarde; errou, volta amanhã.</span></div>
+<!-- ================= MAPA DO CRÉDITO ================= -->
+<section class="view" id="mapa" hidden>
+  <header class="vh"><p class="rot">Estudar · ponte entre a semana 16 e a 17</p><h1>Mapa do crédito</h1><p class="lede">Como o ecossistema funciona, o que cada analista faz e onde estão as vagas. Leia antes da fase 5: 20 a 30 minutos.</p></header>
+  <div id="mapaBody"></div>
+</section>
+
+<!-- ================= CARTÕES ================= -->
+<section class="view" id="cartoes" hidden>
+  <header class="vh"><p class="rot">Praticar</p><h1>Cartões</h1><p class="lede">Revisão espaçada: acertou, o cartão volta mais tarde; errou, volta amanhã. No máximo 20 por dia.</p></header>
   <div class="cgrid">
-    <div>
-      <div class="boxes" id="boxes"></div>
-      <p class="lbl" id="cardStat"></p>
-    </div>
-    <div>
+    <div class="c-main">
       <div class="card" id="card"></div>
       <p class="keys">Atalhos: espaço mostra a resposta, 1 = errei, 2 = acertei.</p>
-      <label class="chk"><input type="checkbox" id="cEscrever"> Escrever a resposta antes de ver (fixa mais)</label>
-      <div class="wbtns cmodos"><button class="btn" id="qzAbrir" type="button">Quiz relâmpago: 60 s</button><button class="btn spk" id="auAbrir" type="button">Ouvir cartões</button><button class="btn" id="cImp" type="button">Imprimir cartões da fase</button></div>
+    </div>
+    <aside class="c-lado">
+      <div class="caixa">
+        <h2 class="h3">Suas caixas</h2>
+        <div class="boxes" id="boxes"></div>
+        <p class="lbl" id="cardStat"></p>
+      </div>
+      <div class="caixa">
+        <h2 class="h3">Outros jeitos de treinar</h2>
+        <label class="chk"><input type="checkbox" id="cEscrever"> Escrever a resposta antes de ver (fixa mais)</label>
+        <div class="modos cmodos"><button class="btn" id="qzAbrir" type="button" data-ico="zap">Quiz relâmpago: 60 s</button><button class="btn spk" id="auAbrir" type="button" data-ico="headphones">Ouvir cartões</button><button class="btn" id="cImp" type="button" data-ico="printer">Imprimir cartões da fase</button></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= CONTAS ================= -->
+<section class="view" id="contas" hidden>
+  <header class="vh"><p class="rot">Praticar</p><h1>Treino de contas</h1><p class="lede">Problemas com números novos a cada vez, como caem na entrevista. Errou, veja a resolução passo a passo.</p></header>
+  <div id="ctBody"></div>
+</section>
+
+<!-- ================= SIMULADO ================= -->
+<section class="view" id="simulado" hidden>
+  <header class="vh"><p class="rot">Praticar</p><h1>Simulado de entrevista</h1><p class="lede">Perguntas com tempo, sem consulta, como numa entrevista de verdade.</p></header>
+  <div id="simBody"></div>
+</section>
+
+<!-- ================= SABATINA ================= -->
+<section class="view" id="sabatina" hidden>
+  <header class="vh"><p class="rot">Praticar</p><h1>Sabatina</h1><p class="lede">O Claude pergunta, você responde, uma pergunta por vez. Errou, ele estreita a pergunta em vez de dar a resposta.</p></header>
+  <div class="caixa sab">
+    <p class="ai-note" id="aiNote">Conectando ao Claude…</p>
+    <div class="scopes" id="scopes" role="group" aria-label="Escopo da sabatina">
+      <button class="btn" data-s="week" aria-pressed="true">Semana atual</button>
+      <button class="btn" data-s="phase" aria-pressed="false">Fase atual</button>
+      <button class="btn" data-s="weak" aria-pressed="false">Cartões que mais erro</button>
+      <button class="btn" data-s="all" aria-pressed="false">Tudo até agora</button>
+    </div>
+    <div class="wbtns"><button class="btn pri" id="sbStart">Começar sabatina</button><button class="btn" id="sbStop" hidden>Parar</button></div>
+    <div class="log" id="sbLog" aria-live="polite"></div>
+    <div class="composer" id="sbComp" hidden>
+      <div><textarea id="sbIn" aria-label="Sua resposta" placeholder="Responda com suas palavras. Escreva fim para encerrar com um resumo."></textarea><div class="partial" data-for="sbIn"></div></div>
+      <div class="cbtns"><button class="btn pri" id="sbSend">Responder</button><button class="btn mic" data-t="sbIn" aria-pressed="false">Ditar</button></div>
+    </div>
+    <div class="fallback" id="sbFb" hidden>
+      <p>"Abrir no Claude" copia o pedido abaixo e abre uma conversa nova no claude.ai. Se o texto não aparecer lá, é só colar.</p>
+      <div class="wbtns"><button class="btn pri" id="sbOpen" data-ico="external-link">Abrir no Claude</button><button class="btn" id="sbCopy">Copiar pedido</button></div>
+      <textarea id="sbFbTxt" readonly aria-label="Pedido para copiar"></textarea>
     </div>
   </div>
-</div></section>
+</section>
 
-<section class="band" id="contas" style="background:var(--pan)"><div class="wrap">
-  <div class="sh"><h2>Treino de contas</h2><span class="lbl">Problemas com números novos a cada vez, como caem na entrevista. Errou, veja a resolução passo a passo.</span></div>
-  <div id="ctBody"></div>
-</div></section>
-
-<section class="band" id="simulado"><div class="wrap">
-  <div class="sh"><h2>Simulado de entrevista</h2><span class="lbl">Perguntas com tempo, sem consulta, como numa entrevista de verdade.</span></div>
-  <div id="simBody"></div>
-</div></section>
-
-<section class="band" id="sabatina"><div class="wrap">
-  <div class="sh"><h2>Sabatina</h2><span class="lbl">Claude pergunta, você responde, uma pergunta por vez.</span></div>
-  <p class="ai-note" id="aiNote">Conectando ao Claude…</p>
-  <div class="scopes" id="scopes" role="group" aria-label="Escopo da sabatina">
-    <button class="btn" data-s="week" aria-pressed="true">Semana atual</button>
-    <button class="btn" data-s="phase" aria-pressed="false">Fase atual</button>
-    <button class="btn" data-s="weak" aria-pressed="false">Cartões que mais erro</button>
-    <button class="btn" data-s="all" aria-pressed="false">Tudo até agora</button>
-  </div>
-  <div class="wbtns"><button class="btn pri" id="sbStart">Começar sabatina</button><button class="btn" id="sbStop" hidden>Parar</button></div>
-  <div class="log" id="sbLog" aria-live="polite"></div>
-  <div class="composer" id="sbComp" hidden>
-    <div><textarea id="sbIn" aria-label="Sua resposta" placeholder="Responda com suas palavras. Escreva fim para encerrar com um resumo."></textarea><div class="partial" data-for="sbIn"></div></div>
-    <div class="cbtns"><button class="btn pri" id="sbSend">Responder</button><button class="btn mic" data-t="sbIn" aria-pressed="false">Ditar</button></div>
-  </div>
-  <div class="fallback" id="sbFb" hidden>
-    <p style="margin:0">Fora do Claude, a sabatina acontece numa conversa nova. "Abrir no Claude" copia o pedido abaixo e abre o claude.ai; se o texto não aparecer lá, é só colar.</p>
-    <div class="wbtns" style="margin-top:10px"><button class="btn pri" id="sbOpen">Abrir no Claude</button><button class="btn" id="sbCopy">Copiar pedido</button></div>
-    <textarea id="sbFbTxt" readonly aria-label="Pedido para copiar"></textarea>
-  </div>
-</div></section>
-
-<section class="band" id="ingles"><div class="wrap">
-  <div class="sh"><h2>Inglês de entrevista</h2><span class="lbl">Pergunta da semana, vocabulário, frases prontas e glossário.</span></div>
-  <div class="scopes" id="enTabs" role="tablist"><button class="btn" data-p="q" aria-pressed="true">Pergunta da semana</button><button class="btn" data-p="v" aria-pressed="false">Vocabulário</button><button class="btn" data-p="f" aria-pressed="false">Frases de entrevista</button><button class="btn" data-p="g" aria-pressed="false">Glossário</button></div>
+<!-- ================= INGLÊS ================= -->
+<section class="view" id="ingles" hidden>
+  <header class="vh"><p class="rot">Praticar</p><h1>Inglês de entrevista</h1><p class="lede">Pergunta da semana, vocabulário com revisão espaçada, frases prontas e glossário.</p></header>
+  <div class="seg-c" id="enTabs" role="tablist" aria-label="Partes do inglês"><button class="btn" data-p="q" aria-pressed="true">Pergunta da semana</button><button class="btn" data-p="v" aria-pressed="false">Vocabulário</button><button class="btn" data-p="f" aria-pressed="false">Frases</button><button class="btn" data-p="g" aria-pressed="false">Glossário</button></div>
   <div data-pane="q"><div class="engrid">
-    <div>
-      <div class="enav"><button class="btn" id="enPrev" aria-label="Pergunta anterior">←</button><span class="lbl" id="enWk"></span><button class="btn" id="enNext" aria-label="Próxima pergunta">→</button></div>
+    <div class="caixa">
+      <div class="enav"><button class="btn ic" id="enPrev" aria-label="Pergunta anterior" data-ico="chevron-left"></button><span class="rot" id="enWk"></span><button class="btn ic" id="enNext" aria-label="Próxima pergunta" data-ico="chevron-right"></button></div>
       <p class="prompt" id="enQ" lang="en"></p>
-      <div class="tmr"><span class="num" id="tmr">2:00</span><button class="btn" id="tGo">Iniciar</button><button class="btn" id="tReset">Zerar</button><button class="btn spk" id="enSay">Ouvir a pergunta</button></div>
+      <div class="tmr"><span class="num" id="tmr">2:00</span><button class="btn" id="tGo">Iniciar</button><button class="btn" id="tReset">Zerar</button><button class="btn spk" id="enSay" data-ico="volume-2">Ouvir a pergunta</button></div>
       <textarea id="enIn" aria-label="Sua resposta em inglês" lang="en" placeholder="Fale ou escreva sua resposta em inglês"></textarea>
       <div class="partial" data-for="enIn"></div>
-      <div class="wbtns" style="margin-top:8px"><button class="btn pri" id="enAsk">Pedir feedback</button><button class="btn mic" data-t="enIn" data-lang="en-US" aria-pressed="false">Ditar</button></div>
+      <div class="wbtns"><button class="btn pri" id="enAsk">Pedir feedback</button><button class="btn mic" data-t="enIn" data-lang="en-US" aria-pressed="false">Ditar</button></div>
     </div>
-    <div>
-      <p class="lbl" style="margin:0 0 6px">Feedback</p>
+    <div class="caixa">
+      <p class="rot">Feedback</p>
       <div class="fb" id="enFb">Responda à pergunta e peça feedback: nota de conteúdo e de inglês, o que faltou, correções e uma resposta modelo.</div>
     </div>
-  </div>
-</div>
+  </div></div>
   <div data-pane="v" hidden><div id="vocBody"></div></div>
   <div data-pane="f" hidden><div id="frBody"></div></div>
-  <div data-pane="g" hidden><p class="lbl" id="gCount"></p><input type="text" id="gBusca" class="gb" aria-label="Buscar termo" placeholder="Buscar termo, em português ou inglês">
-  <div class="tblw"><table class="tbl stack" id="gTbl"><thead><tr><th>Português</th><th>Em inglês</th><th>O que é</th></tr></thead><tbody></tbody></table></div></div>
-</div></section>
+  <div data-pane="g" hidden>
+    <div class="g-top"><input type="search" id="gBusca" class="gb" aria-label="Buscar termo" placeholder="Buscar termo, em português ou inglês"><p class="lbl" id="gCount"></p></div>
+    <div class="tblw"><table class="tbl stack" id="gTbl"><thead><tr><th>Português</th><th>Em inglês</th><th>O que é</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
 
-<section class="band" id="ferramentas"><div class="wrap">
-  <div class="sh"><h2>Ferramentas</h2><span class="lbl">Mexa nos números e veja o conceito funcionando.</span></div>
+<!-- ================= FERRAMENTAS ================= -->
+<section class="view" id="ferramentas" hidden>
+  <header class="vh"><p class="rot">Apoio</p><h1>Ferramentas</h1><p class="lede">Mexa nos números e veja o conceito funcionando. Em "Como fica no Excel", as fórmulas aparecem célula por célula.</p></header>
   <div id="toolBody"></div>
-</div></section>
+</section>
 
-<section class="band" id="erros" style="background:var(--pan)"><div class="wrap">
-  <div class="sh"><h2>Caderno de erros</h2><span class="lbl" id="errCount"></span></div>
-  <form class="eform" id="eForm">
+<!-- ================= ERROS ================= -->
+<section class="view" id="erros" hidden>
+  <header class="vh"><p class="rot">Apoio</p><h1>Caderno de erros</h1><p class="lede">Anote só o que errou, com a forma certa ao lado. Depois, transforme a anotação em cartão para ela voltar na revisão. <span class="cont" id="errCount"></span></p></header>
+  <form class="eform caixa" id="eForm">
     <select id="eWk" aria-label="Semana"></select>
     <input type="text" id="eTxt" aria-label="O que você errou" placeholder="O que errou e qual é a forma certa">
     <button class="btn pri">Anotar</button>
   </form>
   <ul class="elist" id="eList"></ul>
-</div></section>
+</section>
 
-<section class="band" id="painel"><div class="wrap">
-  <div class="sh"><h2>Painel</h2><span class="lbl">Onde você está forte, onde está fraco e o que fazer agora.</span></div>
+<!-- ================= PAINEL ================= -->
+<section class="view" id="painel" hidden>
+  <header class="vh"><p class="rot">Apoio</p><h1>Painel</h1><p class="lede">Onde você está forte, onde está fraco e o que fazer agora. Tudo calculado do seu progresso.</p></header>
   <div id="pnBody"></div>
-</div></section>
+</section>
 
-<section class="band" id="trilha"><div class="wrap">
-  <div class="sh"><h2>A trilha toda</h2><span class="lbl">Toque numa semana para abri-la. A trilha anda pelo que você conclui, não pelo calendário.</span></div>
-  <div id="trail"></div>
-</div></section>
+<!-- ================= MATERIAIS ================= -->
+<section class="view" id="materiais" hidden>
+  <header class="vh"><p class="rot">Referência</p><h1>Materiais</h1><p class="lede">Tudo gratuito. A maior parte em inglês, de propósito: treina o vocabulário que cai na entrevista.</p></header>
+  <div class="scopes" id="matFiltro" role="group" aria-label="Filtrar materiais por fase"></div>
+  <div class="tblw caixa"><table class="tbl stack" id="matTbl"><thead><tr><th>Material</th><th>Fonte</th><th>Formato</th><th>Custo</th><th>Idioma</th><th>Semanas</th></tr></thead><tbody></tbody></table></div>
+  <p class="lbl nota">Os cursos da CFI exigem cadastro gratuito. Se algum material pedir pagamento, pule: o resto da trilha cobre o assunto.</p>
+</section>
 
-<section class="band" id="mapa" style="background:var(--pan)"><div class="wrap">
-  <div class="sh"><h2>Mapa do crédito</h2><span class="lbl">A ponte entre a semana 16 e a 17. Leia antes da fase 5: 20 a 30 minutos.</span></div>
-  <div id="mapaBody"></div>
-</div></section>
-
-<section class="band" id="materiais"><div class="wrap">
-  <div class="sh"><h2>Materiais</h2><span class="lbl">Tudo gratuito. A maior parte em inglês, de propósito: treina o vocabulário que cai na entrevista.</span></div>
-  <div class="tblw"><table class="tbl stack" id="matTbl"><thead><tr><th>Material</th><th>Fonte</th><th>Formato</th><th>Custo</th><th>Idioma</th><th>Semanas</th></tr></thead><tbody></tbody></table></div>
-  <p class="lbl" style="margin-top:14px">Os cursos da CFI exigem cadastro gratuito. Se algum material pedir pagamento, pule: o resto da trilha cobre o assunto.</p>
-</div></section>
-
-<section class="band" id="smartfit" style="background:var(--pan)"><div class="wrap">
-  <div class="sh"><h2>Por que a Smart Fit</h2><span class="lbl">Uma empresa que já passou por todas as áreas que você mira.</span></div>
+<!-- ================= SMART FIT ================= -->
+<section class="view" id="smartfit" hidden>
+  <header class="vh"><p class="rot">Referência</p><h1>Por que a Smart Fit</h1><p class="lede">Uma empresa que já passou por todas as áreas que você mira.</p></header>
   <p class="sfi">Ações em bolsa, IPO, um fundo de private equity que entrou e saiu em blocos, quinze emissões de debêntures com rating e um balanço cheio de aluguéis. Os labs de sexta usam sempre o mesmo caso, para você enxergar a mesma empresa pelos olhos de cada área.</p>
-  <div class="tblw"><table class="tbl stack" id="sfTbl"><thead><tr><th>Área</th><th>O que aconteceu</th><th>Fonte</th></tr></thead><tbody></tbody></table></div>
-</div></section>
+  <div class="tblw caixa"><table class="tbl stack" id="sfTbl"><thead><tr><th>Área</th><th>O que aconteceu</th><th>Fonte</th></tr></thead><tbody></tbody></table></div>
+  <p class="lbl nota">Datas e números vêm das fontes linkadas; confira a versão mais recente no site de RI antes de usar em entrevista.</p>
+</section>
 
-<section class="band" id="metodo"><div class="wrap">
-  <div class="sh"><h2>Método</h2><span class="lbl">As regras que fazem a trilha funcionar.</span></div>
+<!-- ================= MÉTODO ================= -->
+<section class="view" id="metodo" hidden>
+  <header class="vh"><p class="rot">Referência</p><h1>Método</h1><p class="lede">As regras que fazem a trilha funcionar.</p></header>
   <div class="mgrid">
-    <div><h3>Rotina de segunda a sexta</h3><p>10 minutos de cartões antes de qualquer coisa nova, 25 minutos de bloco novo e 5 de caderno de erros. Comece a semana pelo explicador animado. Na sexta, o bloco é o lab da Smart Fit, seguido de 2 minutos de inglês e uma sabatina curta; no fim de cada fase, um simulado.</p></div>
-    <div><h3>Como estudar cada bloco</h3><p>Assista ou leia, feche, explique em voz alta com as suas palavras, responda às perguntas da semana sem olhar e anote só o que errou. Se não consegue explicar sem o material, ainda não aprendeu.</p></div>
-    <div><h3>Revisão espaçada</h3><p>Cada cartão sobe de caixa quando você acerta e volta em 1, 2, 4, 8 e 16 dias (depois, 30). Errou, volta para a caixa 1. No máximo 20 por dia, para caber em 10 minutos.</p></div>
-    <div><h3>Se atrasar</h3><p>A semana atual é a primeira que você não concluiu. Nunca pule a revisão: num dia ruim, faça só os 10 minutos de cartões. Fim de semana é livre; se quiser, leia o boletim da ANBIMA ou um memo do Howard Marks.</p></div>
-    <div><h3>Livro pago</h3><p>Não precisa. O melhor livro de deals, Investment Banking (Rosenbaum e Pearl), passa de R$1.000 impresso no Brasil. Os tutoriais gratuitos da fase 4 cobrem o essencial; se quiser o livro, procure em biblioteca antes de comprar.</p></div>
-    <div><h3>Onde o progresso fica</h3><p>Status: <span class="store" id="storeTxt">verificando…</span></p>
+    <article class="caixa"><span class="m-ic" data-ico="clock"></span><h2 class="h3">Rotina de segunda a sexta</h2><p>10 minutos de cartões antes de qualquer coisa nova, 25 minutos de bloco novo e 5 de caderno de erros. Comece a semana pelo explicador animado. Na sexta, o bloco é o lab da Smart Fit, seguido de 2 minutos de inglês e uma sabatina curta; no fim de cada fase, um simulado.</p></article>
+    <article class="caixa"><span class="m-ic" data-ico="target"></span><h2 class="h3">Como estudar cada bloco</h2><p>Assista ou leia, feche, explique em voz alta com as suas palavras, responda às perguntas da semana sem olhar e anote só o que errou. Se não consegue explicar sem o material, ainda não aprendeu.</p></article>
+    <article class="caixa"><span class="m-ic" data-ico="layers"></span><h2 class="h3">Revisão espaçada</h2><p>Cada cartão sobe de caixa quando você acerta e volta em 1, 2, 4, 8 e 16 dias (depois, 30). Errou, volta para a caixa 1. No máximo 20 por dia, para caber em 10 minutos.</p></article>
+    <article class="caixa"><span class="m-ic" data-ico="flag"></span><h2 class="h3">Se atrasar</h2><p>A semana atual é a primeira que você não concluiu. Nunca pule a revisão: num dia ruim, faça só os 10 minutos de cartões. Fim de semana é livre; se quiser, leia o boletim da ANBIMA ou um memo do Howard Marks.</p></article>
+    <article class="caixa"><span class="m-ic" data-ico="book-open"></span><h2 class="h3">Livro pago</h2><p>Não precisa. O melhor livro de deals, Investment Banking (Rosenbaum e Pearl), passa de R$1.000 impresso no Brasil. Os tutoriais gratuitos da fase 4 cobrem o essencial; se quiser o livro, procure em biblioteca antes de comprar.</p></article>
+  </div>
+</section>
+
+<!-- ================= AJUSTES ================= -->
+<section class="view" id="ajustes" hidden>
+  <header class="vh"><p class="rot">Referência</p><h1>Ajustes</h1><p class="lede">Onde o progresso fica, como levar para outro aparelho, lembrete diário e aparência.</p></header>
+  <div class="mgrid">
+    <article class="caixa"><h2 class="h3">Onde o progresso fica</h2><p>Status: <span class="store" id="storeTxt">verificando…</span></p>
       <div class="cfg"><label for="startIn">Início da trilha</label><input type="date" id="startIn"></div>
       <div class="danger"><button class="btn" id="resetBtn">Apagar todo o progresso</button></div>
-    </div>
-    <div><h3>Levar o progresso para outro aparelho</h3><p>O progresso fica neste navegador. Exporte um arquivo e importe no outro aparelho, ou copie o código e cole lá.</p>
-      <div class="wbtns"><button class="btn" id="bkExp" type="button">Exportar arquivo</button><button class="btn" id="bkImp" type="button">Importar arquivo</button><input type="file" id="bkArq" accept="application/json,.json" hidden></div>
+    </article>
+    <article class="caixa"><h2 class="h3">Levar o progresso para outro aparelho</h2><p>O progresso fica neste navegador. Exporte um arquivo e importe no outro aparelho, ou copie o código e cole lá.</p>
+      <div class="wbtns"><button class="btn" id="bkExp" type="button" data-ico="download">Exportar arquivo</button><button class="btn" id="bkImp" type="button">Importar arquivo</button><input type="file" id="bkArq" accept="application/json,.json" hidden></div>
       <div class="wbtns"><button class="btn" id="bkCop" type="button">Copiar código</button><button class="btn" id="bkCol" type="button">Colar código</button></div>
-      <p class="lbl" id="bkMsg"></p></div>
-    <div><h3>Lembrete diário</h3><p>Põe a trilha na sua agenda, no horário que funciona para você.</p>
+      <p class="lbl" id="bkMsg"></p>
+    </article>
+    <article class="caixa"><h2 class="h3">Lembrete diário</h2><p>Põe a trilha na sua agenda, no horário que funciona para você.</p>
       <div class="cfg"><label for="lmHora">Horário</label><input type="time" id="lmHora" value="07:30"></div>
       <div class="lm-dias" id="lmDias"></div>
-      <div class="wbtns"><button class="btn" id="lmIcs" type="button">Baixar para a agenda (.ics)</button><a class="btn" id="lmGoogle" target="_blank" rel="noopener">Abrir no Google Agenda</a></div></div>
+      <div class="wbtns"><button class="btn" id="lmIcs" type="button" data-ico="calendar-check">Baixar para a agenda (.ics)</button><a class="btn" id="lmGoogle" target="_blank" rel="noopener" data-ico="external-link">Abrir no Google Agenda</a></div>
+    </article>
+    <article class="caixa"><h2 class="h3">Aparência e app</h2><p>O tema escuro é o padrão. No automático, segue o do aparelho.</p>
+      <div class="scopes" role="group" aria-label="Tema"><button class="btn" type="button" data-tema-op="escuro" aria-pressed="false" data-ico="moon">Escuro</button><button class="btn" type="button" data-tema-op="claro" aria-pressed="false" data-ico="sun">Claro</button><button class="btn" type="button" data-tema-op="auto" aria-pressed="false" data-ico="sun-moon">Automático</button></div>
+      <div class="wbtns"><button class="btn pri" type="button" data-acao="instalar" data-ico="download" hidden>Instalar app</button><button class="btn at-b" type="button" data-acao="atalhos" data-ico="keyboard">Atalhos de teclado</button></div>
+    </article>
   </div>
-</div></section>
-<footer><div class="wrap lbl">Feita para revisar aos poucos. Datas e números da Smart Fit vêm das fontes linkadas; confira a versão mais recente no site de RI antes de usar em entrevista.</div></footer>
+</section>
+
+</main>
+
+<nav class="abas" id="abasBar" aria-label="Abas"></nav>
+</div>
 <div id="sessao" class="sessao" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <div id="ovl" class="ovl" hidden></div>

@@ -1,4 +1,4 @@
-/* Busca em tudo: semanas, cartões, glossário, frases, materiais, ferramentas, treino de contas,
+/* Busca em tudo: abas, semanas, cartões, glossário, frases, materiais, ferramentas, treino de contas,
    explicadores e o Mapa do crédito. Abre com "/" ou Ctrl+K. */
 import { esc } from "./util.js";
 import { WEEKS, MAT } from "./conteudo.js";
@@ -8,10 +8,12 @@ import { F } from "./ferramentas.js";
 import { TIPOS } from "./contas.js";
 import { SEG } from "./ecossistema.js";
 import { abrirPainel, fecharPainel, norm } from "./ui.js";
+import { ABAS } from "./abas.js";
 
 let ctx = null, idx = null;
 function indexar() {
   const it = [];
+  ABAS.forEach(a => it.push({ g: "Abas", t: a.nome, x: a.d, go: () => ctx.ir(a.id) }));
   WEEKS.forEach(w => it.push({ g: "Semanas", t: `Semana ${w.n}: ${w.t}`, x: [w.g, ...w.d.map(d => d[1]), ...w.q, w.en].join(" "), go: () => ctx.openWeek(w.n) }));
   EXPL.forEach((sc, i) => it.push({ g: "Explicadores", t: sc.t, x: `semana ${i + 1} ` + sc.n.join(" "), go: () => ctx.openWeek(i + 1) }));
   ctx.allCards().forEach(c => it.push({ g: "Cartões", t: c.q, x: c.a + " " + (c.en || ""), mais: `<p>${esc(c.a)}</p>${c.en ? `<p class="en" lang="en">${esc(c.en)}</p>` : ""}<p class="lbl">Semana ${c.w}</p>` }));

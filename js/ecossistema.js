@@ -1,7 +1,7 @@
 /* Mapa do crédito: a etapa-ponte entre a semana 16 e a 17. Como o ecossistema funciona,
    quem faz o quê, como é o dia a dia e onde as vagas aparecem. */
 import { esc, fmt } from "./util.js";
-import { montarExplicador, MAPA_XP } from "./explicadores.js";
+import { montarExplicador, pararExplicador, MAPA_XP } from "./explicadores.js";
 
 const FONTES = {
   anbima25: ["ANBIMA", "https://www.anbima.com.br/pt_br/noticias/ofertas-no-mercado-de-capitais-atingem-r-838-8-bilhoes-e-batem-recorde-em-2025-8A2AB2AB9BE369BE019BE74FB44F6E18-00.htm"],
@@ -70,27 +70,39 @@ export const SEG = [
 
 const TERMOS = ["analista de crédito", "crédito privado", "crédito estruturado", "FIDC", "securitização", "DCM", "originação", "mercado de capitais", "project finance", "infraestrutura", "financiamento de aquisição", "special situations", "risco de crédito", "rating", "credit analyst", "private credit", "direct lending", "leveraged finance", "acquisition finance", "structured finance"];
 
-let opts = null;
+let opts = null, parte = "geral";
+const PARTES = [["geral", "Visão geral"], ["quem", "Quem é quem"], ["entrar", "Como entrar"]];
 export function montarMapa(el, o) {
   opts = o;
-  el.innerHTML = `<div id="xpMapa"></div>
-  <h3 class="mh">O que mudou e você precisa saber</h3>
-  <div class="fatos">${FATOS.map(([t, x, f]) => `<div class="fato"><b>${esc(t)}</b><p>${esc(x)}</p><p class="lbl">Fonte: ${f.map(fonte).join(", ")}</p></div>`).join("")}</div>
-  <h3 class="mh">Quem é quem</h3>
-  <p class="lbl">Cada bloco é um tipo de vaga. A última linha diz onde a trilha cobre aquele assunto.</p>
-  <div class="segs">${SEG.map(g => `<div class="seg"><h4>${esc(g.n)}</h4><p>${esc(g.o)}</p><dl><dt>Quem</dt><dd>${esc(g.q)}${g.f ? ` <span class="lbl">(${g.f.map(fonte).join(", ")})</span>` : ""}</dd><dt>Dia a dia</dt><dd>${esc(g.d)}</dd><dt>Na entrevista</dt><dd>${esc(g.e)}</dd></dl><p class="seg-s">${esc(g.s)}</p></div>`).join("")}</div>
-  <h3 class="mh">Portas de entrada, na prática</h3>
-  <div class="portas"><p>Vaga de estágio com "private credit" no nome é rara no Brasil, e os times são enxutos. As portas que mais abrem são estas:</p>
-  <ol><li>Estágio de análise numa gestora de crédito privado ou de crédito estruturado (FIDC).</li><li>DCM ou originação em banco, inclusive em casas médias e menores.</li><li>Crédito corporativo ou risco de crédito num banco grande.</li><li>Agência de rating.</li></ol>
-  <p>Direct lending, LevFin e special situations costumam contratar quem já passou dois ou três anos numa dessas. Por isso a trilha cobre a base inteira: a entrevista de qualquer uma delas cobra as semanas 1 a 12.</p></div>
-  <h3 class="mh">Onde as vagas aparecem</h3>
-  <p class="lbl">Termos para alertas de vaga, em português e em inglês. Combine com "estágio" ou "intern".</p>
-  <div class="chips">${TERMOS.map(t => `<span>${esc(t)}</span>`).join("")}</div>
-  <ul class="canais"><li><b>LinkedIn:</b> alertas com esses termos e acompanhe as casas da sua lista.</li><li><b>Páginas de carreira</b> das gestoras e dos bancos, muitas pela Gupy, e os programas de estágio dos bancos.</li><li><b>Lista-alvo:</b> comece pelas gestoras de crédito associadas à ANBIMA e pelos rankings de originação (ANBIMA) e de securitização (Uqbar), para ver quem está ativo.</li><li><b>Notícias de deals</b> (Valor Pipeline, NeoFeed, Brazil Journal): quem está fazendo operação tende a contratar, e o deal vira assunto na entrevista.</li></ul>
-  <p>Monte uma lista de 30 casas separadas por segmento e acompanhe quem aparece nas notícias.</p>
+  el.innerHTML = `<div class="seg-c" role="tablist" aria-label="Partes do Mapa do crédito">${PARTES.map(([k, l]) => `<button class="btn" type="button" data-mp="${k}" aria-pressed="${k === parte}">${l}</button>`).join("")}</div>
+  <div class="mp-pane" data-mpp="geral">
+    <div id="xpMapa"></div>
+    <h3 class="mh">O que mudou e você precisa saber</h3>
+    <div class="fatos">${FATOS.map(([t, x, f]) => `<div class="fato"><b>${esc(t)}</b><p>${esc(x)}</p><p class="lbl">Fonte: ${f.map(fonte).join(", ")}</p></div>`).join("")}</div>
+  </div>
+  <div class="mp-pane" data-mpp="quem">
+    <p class="lbl">Cada bloco é um tipo de vaga. A etiqueta no pé diz onde a trilha cobre aquele assunto.</p>
+    <div class="segs">${SEG.map((g, i) => `<div class="seg" style="--sc:var(--f${i % 5 + 1})"><h4>${esc(g.n)}</h4><p>${esc(g.o)}</p><dl><dt>Quem</dt><dd>${esc(g.q)}${g.f ? ` <span class="lbl">(${g.f.map(fonte).join(", ")})</span>` : ""}</dd><dt>Dia a dia</dt><dd>${esc(g.d)}</dd><dt>Na entrevista</dt><dd>${esc(g.e)}</dd></dl><p class="seg-s">${esc(g.s)}</p></div>`).join("")}</div>
+  </div>
+  <div class="mp-pane" data-mpp="entrar">
+    <div class="caixa portas"><h3 class="mh" style="margin-top:0">Portas de entrada, na prática</h3><p>Vaga de estágio com "private credit" no nome é rara no Brasil, e os times são enxutos. As portas que mais abrem são estas:</p>
+    <ol><li>Estágio de análise numa gestora de crédito privado ou de crédito estruturado (FIDC).</li><li>DCM ou originação em banco, inclusive em casas médias e menores.</li><li>Crédito corporativo ou risco de crédito num banco grande.</li><li>Agência de rating.</li></ol>
+    <p>Direct lending, LevFin e special situations costumam contratar quem já passou dois ou três anos numa dessas. Por isso a trilha cobre a base inteira: a entrevista de qualquer uma delas cobra as semanas 1 a 12.</p></div>
+    <div class="caixa"><h3 class="mh" style="margin-top:0">Onde as vagas aparecem</h3>
+    <p class="lbl">Termos para alertas de vaga, em português e em inglês. Combine com "estágio" ou "intern".</p>
+    <div class="chips">${TERMOS.map(t => `<span>${esc(t)}</span>`).join("")}</div>
+    <ul class="canais"><li><b>LinkedIn:</b> alertas com esses termos e acompanhe as casas da sua lista.</li><li><b>Páginas de carreira</b> das gestoras e dos bancos, muitas pela Gupy, e os programas de estágio dos bancos.</li><li><b>Lista-alvo:</b> comece pelas gestoras de crédito associadas à ANBIMA e pelos rankings de originação (ANBIMA) e de securitização (Uqbar), para ver quem está ativo.</li><li><b>Notícias de deals</b> (Valor Pipeline, NeoFeed, Brazil Journal): quem está fazendo operação tende a contratar, e o deal vira assunto na entrevista.</li></ul>
+    <p style="margin:12px 0 0">Monte uma lista de 30 casas separadas por segmento e acompanhe quem aparece nas notícias.</p></div>
+  </div>
   <div class="wbtns" id="mapaLido"></div>`;
+  el.querySelector(".seg-c").addEventListener("click", e => { const b = e.target.closest("[data-mp]"); if (!b) return; if (b.dataset.mp !== "geral") pararExplicador(); parte = b.dataset.mp; mostrarParte(el); });
+  mostrarParte(el);
   montarExplicador(el.querySelector("#xpMapa"), MAPA_XP, () => o.feito && o.feito());
   statusMapa();
+}
+function mostrarParte(el) {
+  el.querySelectorAll("[data-mp]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mp === parte ? "true" : "false"));
+  el.querySelectorAll("[data-mpp]").forEach(p => { p.hidden = p.dataset.mpp !== parte; });
 }
 export function statusMapa() {
   const box = document.getElementById("mapaLido"); if (!box || !opts) return;

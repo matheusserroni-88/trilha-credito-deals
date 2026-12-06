@@ -289,7 +289,7 @@ function txt(x, y, s, size, fill, anchor, weight) {
 function draw(e) {
   const k = e[0], s = e[1]; let h = "", to = "";
   if (k === "b") {
-    const [, , x, y, w, hh, l, sub, tone] = e, tc = tone === 1 ? "var(--bg)" : tone === 4 ? "#fff" : "var(--ink)";
+    const [, , x, y, w, hh, l, sub, tone] = e, tc = tone === 1 ? "var(--bg)" : tone === 4 ? "var(--on-red)" : "var(--ink)";
     h = `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="6" fill="${BF[tone]}" stroke="${BS[tone]}" stroke-width="${tone === 2 ? 3 : 2}"/>`;
     if (l) h += txt(x + w / 2, y + hh / 2 + (sub ? -3 : 6), l, 17, tc, "middle", 800);
     if (sub) h += txt(x + w / 2, y + hh / 2 + (l ? 17 : 5), sub, 13, tc, "middle");

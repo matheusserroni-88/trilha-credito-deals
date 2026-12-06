@@ -2,19 +2,27 @@
 import { esc, today, fmt } from "./util.js";
 import { WEEKS, MAT, PHASES } from "./conteudo.js";
 import { abrirPainel, fecharPainel, baixar, toast } from "./ui.js";
+import { ico } from "./icones.js";
 
 /* ---------- tema ---------- */
+/* escuro é o padrão; claro e automático (segue o aparelho) ficam em Ajustes e no botão do menu */
 const TEMAS = { auto: "automático", claro: "claro", escuro: "escuro" };
 export function iniciarTema() {
-  const b = document.getElementById("uTema");
-  let t = "auto"; try { t = localStorage.getItem("trilha-tema") || "auto"; } catch (e) {}
+  let t = "escuro"; try { t = localStorage.getItem("trilha-tema") || "escuro"; } catch (e) {}
+  if (!TEMAS[t]) t = "escuro";
+  const mq = window.matchMedia ? matchMedia("(prefers-color-scheme: light)") : null;
   const aplicar = () => {
-    const r = document.documentElement; if (t === "auto") delete r.dataset.theme; else r.dataset.theme = t === "claro" ? "light" : "dark";
-    if (b) b.textContent = "Tema: " + TEMAS[t];
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "claro" ? "#ffffff" : "#111111";
+    const claro = t === "claro" || (t === "auto" && !!mq && mq.matches);
+    document.documentElement.dataset.theme = claro ? "light" : "dark";
+    document.querySelectorAll('[data-acao="tema"]').forEach(b => { const r = `Tema ${TEMAS[t]}. Trocar`; b.setAttribute("aria-label", r); b.title = r; b.innerHTML = ico(t === "escuro" ? "moon" : t === "claro" ? "sun" : "sun-moon"); });
+    document.querySelectorAll("[data-tema-op]").forEach(b => b.setAttribute("aria-pressed", b.dataset.temaOp === t ? "true" : "false"));
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = claro ? "#f3ede3" : "#0a141d";
   };
+  const usar = v => { t = v; try { localStorage.setItem("trilha-tema", t); } catch (e) {} aplicar(); };
   aplicar();
-  if (b) b.onclick = () => { t = t === "auto" ? "claro" : t === "claro" ? "escuro" : "auto"; try { localStorage.setItem("trilha-tema", t); } catch (e) {} aplicar(); };
+  if (mq && mq.addEventListener) mq.addEventListener("change", () => { if (t === "auto") aplicar(); });
+  document.querySelectorAll('[data-acao="tema"]').forEach(b => { b.onclick = () => usar(t === "escuro" ? "claro" : t === "claro" ? "auto" : "escuro"); });
+  document.querySelectorAll("[data-tema-op]").forEach(b => { b.onclick = () => usar(b.dataset.temaOp); });
 }
 
 /* ---------- impressão ---------- */

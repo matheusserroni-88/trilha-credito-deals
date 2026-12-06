@@ -4,7 +4,7 @@ import { dentroDoClaude } from "./nativo.js";
 import { toast } from "./ui.js";
 
 export function iniciarPWA() {
-  const off = () => { const b = document.getElementById("uOff"); if (b) b.hidden = navigator.onLine; };
+  const off = () => document.querySelectorAll(".js-off").forEach(b => { b.hidden = navigator.onLine; });
   window.addEventListener("online", () => { off(); toast("Conexão de volta."); });
   window.addEventListener("offline", () => { off(); toast("Sem internet: a trilha continua funcionando. Links externos e a voz do Claude esperam a conexão."); });
   off();
@@ -21,16 +21,17 @@ export function iniciarPWA() {
     }).catch(() => {});
   }
 
-  const btn = document.getElementById("uInst"); let pedido = null;
+  const btns = [...document.querySelectorAll('[data-acao="instalar"]')]; let pedido = null;
+  const mostrar = v => btns.forEach(b => { b.hidden = !v; });
   const instalado = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  if (btn && !instalado) {
-    window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedido = e; btn.hidden = false; });
-    window.addEventListener("appinstalled", () => { pedido = null; btn.hidden = true; toast("Trilha instalada. Abra pelo ícone, funciona offline."); });
+  if (btns.length && !instalado) {
+    window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedido = e; mostrar(true); });
+    window.addEventListener("appinstalled", () => { pedido = null; mostrar(false); toast("Trilha instalada. Abra pelo ícone, funciona offline."); });
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (ios) btn.hidden = false;
-    btn.onclick = async () => {
-      if (pedido) { pedido.prompt(); try { await pedido.userChoice; } catch (e) {} pedido = null; btn.hidden = true; return; }
+    if (ios) mostrar(true);
+    btns.forEach(btn => { btn.onclick = async () => {
+      if (pedido) { pedido.prompt(); try { await pedido.userChoice; } catch (e) {} pedido = null; mostrar(false); return; }
       toast(ios ? "No iPhone: toque em Compartilhar e depois em \"Adicionar à Tela de Início\"." : "No navegador: menu ⋮ e depois \"Instalar app\" ou \"Adicionar à tela inicial\".", null, null, 9000);
-    };
+    }; });
   }
 }

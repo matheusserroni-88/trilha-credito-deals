@@ -1,12 +1,12 @@
 /* Sessão guiada: 10 minutos de cartões, 25 de bloco novo e 5 de caderno de erros, com contagem, tela acesa
-   e aviso (bipe e vibração) na troca de etapa. A barra fica presa no pé da tela enquanto você usa a página. */
+   e aviso (bipe e vibração) na troca de etapa. A barra fica presa no pé da tela e cada etapa abre a aba dela. */
 import { telaAcesa, bipe } from "./nativo.js";
 import { toast } from "./ui.js";
 
 const ETAPAS = [
-  { n: "Revisão de cartões", m: 10, ir: "#cartoes" },
-  { n: "Bloco novo da semana", m: 25, ir: "#hoje" },
-  { n: "Caderno de erros", m: 5, ir: "#hoje" }
+  { n: "Revisão de cartões", m: 10, ir: "cartoes" },
+  { n: "Bloco novo da semana", m: 25, ir: "semana" },
+  { n: "Caderno de erros", m: 5, ir: "erros" }
 ];
 let k = 0, fim = 0, resta = 0, pausado = false, tick = null, ctx = null;
 const bar = () => document.getElementById("sessao");
@@ -17,11 +17,13 @@ export function iniciarSessao(c) {
   telaAcesa(true); clearInterval(tick); tick = setInterval(passo, 500); desenhar(); irPara();
   document.documentElement.classList.add("com-sessao");
 }
-function irPara() { const a = document.querySelector(ETAPAS[k].ir); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); }
+/* cada etapa abre a aba dela */
+function irPara() { if (ctx && ctx.ir) ctx.ir(ETAPAS[k].ir); }
 function passo() {
   if (pausado) return;
   resta = Math.max(0, Math.round((fim - Date.now()) / 1000));
-  const t = bar() && bar().querySelector(".ss-t"); if (t) t.textContent = mmss(resta);
+  const b = bar(), t = b && b.querySelector(".ss-t"); if (t) t.textContent = mmss(resta);
+  if (b) b.style.setProperty("--sp", ((1 - resta / (ETAPAS[k].m * 60)) * 100).toFixed(1) + "%");
   if (resta <= 0) proxima(true);
 }
 function proxima(auto) {

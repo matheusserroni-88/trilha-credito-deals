@@ -30,26 +30,27 @@ export function desenharPainel(el, ctx) {
   const sims = (S.sims || []).slice(-8), qz = (S.quiz && S.quiz.hist || []).slice(-8);
 
   /* o que fazer agora */
+  /* cada recomendação leva para a aba onde ela se resolve */
   const rec = [];
-  if (due) rec.push(`Revise os ${due} ${due === 1 ? "cartão vencido" : "cartões vencidos"} antes de qualquer coisa nova.`);
+  if (due) rec.push([`Revise os ${due} ${due === 1 ? "cartão vencido" : "cartões vencidos"} antes de qualquer coisa nova.`, "cartoes"]);
   const wk = WEEKS[cw - 1], feitos = wk ? wk.d.filter((_, k) => S.done["w" + cw + "d" + k]).length : 5;
-  if (wk && feitos < 5) rec.push(`Semana ${cw}: faltam ${5 - feitos} ${5 - feitos === 1 ? "bloco" : "blocos"} de "${wk.t}".`);
-  if (contas.length && contas[0].a < 70) rec.push(`No treino de contas, "${contas[0].t.nome}" está em ${contas[0].a}% de acerto: treine esse tipo.`);
-  else if (!contas.length) rec.push("Faça 5 problemas no treino de contas para o painel saber onde você está.");
-  if (piores.length && S.cards[piores[0].id].f >= 2) rec.push(`O cartão que você mais erra: "${piores[0].q}". Explique em voz alta até sair sem travar.`);
-  if (!sims.length && semanas >= 2) rec.push("Faça um simulado: 8 perguntas, 90 segundos cada.");
-  if (!rec.length) rec.push("Em dia. Faça um quiz relâmpago ou uma sabatina da fase.");
+  if (wk && feitos < 5) rec.push([`Semana ${cw}: faltam ${5 - feitos} ${5 - feitos === 1 ? "bloco" : "blocos"} de "${wk.t}".`, "semana"]);
+  if (contas.length && contas[0].a < 70) rec.push([`No treino de contas, "${contas[0].t.nome}" está em ${contas[0].a}% de acerto: treine esse tipo.`, "contas"]);
+  else if (!contas.length) rec.push(["Faça 5 problemas no treino de contas para o painel saber onde você está.", "contas"]);
+  if (piores.length && S.cards[piores[0].id].f >= 2) rec.push([`O cartão que você mais erra: "${piores[0].q}". Explique em voz alta até sair sem travar.`, "cartoes"]);
+  if (!sims.length && semanas >= 2) rec.push(["Faça um simulado: 8 perguntas, 90 segundos cada.", "simulado"]);
+  if (!rec.length) rec.push(["Em dia. Faça um quiz relâmpago ou uma sabatina da fase.", "sabatina"]);
 
   el.innerHTML = `<div class="pn-kpis">
     <div><span class="num">${semanas}<small>/${NW}</small></span><span class="lbl">semanas concluídas</span></div>
     <div><span class="num">${blocos}<small>/${NW * 5}</small></span><span class="lbl">blocos feitos</span></div>
     <div><span class="num">${firmes.length}<small>/${lib.length}</small></span><span class="lbl">cartões firmes (caixa 4+)</span></div>
     <div><span class="num">${seq}</span><span class="lbl">${seq === 1 ? "dia seguido" : "dias seguidos"}; ${ult30} nos últimos 30</span></div></div>
-   <div class="pn-rec"><h3>O que fazer agora</h3><ol>${rec.slice(0, 4).map(r => `<li>${esc(r)}</li>`).join("")}</ol></div>
+   <div class="pn-rec"><h3>O que fazer agora</h3><ol>${rec.slice(0, 4).map(([r, aba]) => `<li><a href="#${aba}">${esc(r)}</a></li>`).join("")}</ol></div>
    <div class="pn-grid">
-    <div><h3>Domínio por fase</h3>${fases.map(f => barra(`Fase ${f.p.n}: ${esc(f.p.short)}`, pct(f.firm, f.total), `${f.firm}/${f.total}`)).join("")}<p class="lbl">Cartão firme é o que já subiu até a caixa 4: você acertou várias vezes, com intervalos crescentes.</p></div>
+    <div><h3>Domínio por fase</h3>${fases.map(f => barra(`Fase ${f.p.n}: ${esc(f.p.short)}`, pct(f.firm, f.total), `${f.firm}/${f.total}`, `var(--f${f.p.n})`)).join("")}<p class="lbl">Cartão firme é o que já subiu até a caixa 4: você acertou várias vezes, com intervalos crescentes.</p></div>
     <div><h3>Cartões por caixa</h3><div class="pn-cx">${caixas.map((n, k) => `<div><i style="height:${Math.round(n / maxCx * 100)}%"></i><b>${n}</b><span>${k + 1}</span></div>`).join("")}</div><p class="lbl">${lib.length ? `${lib.length} liberados. Caixa 1 é o que ainda não fixou.` : "Os cartões liberam quando você conclui a semana."}</p></div>
-    <div><h3>Contas: pior acerto primeiro</h3>${contas.length ? contas.slice(0, 6).map(x => barra(esc(x.t.nome), x.a, x.a + "%", x.a < 60 ? "var(--red)" : "")).join("") : `<p class="lbl">Sem dados ainda.</p>`}</div>
+    <div><h3>Contas: pior acerto primeiro</h3>${contas.length ? contas.slice(0, 6).map(x => barra(esc(x.t.nome), x.a, x.a + "%", x.a < 60 ? "var(--bad)" : "var(--f2)")).join("") : `<p class="lbl">Sem dados ainda.</p>`}</div>
     <div><h3>Simulados e quiz</h3>${sims.length ? sims.map(s => barra(`Simulado ${fmt(s.d)}`, s.p, s.p + "%")).join("") : `<p class="lbl">Nenhum simulado ainda.</p>`}${qz.length ? `<p class="lbl" style="margin-top:10px">Quiz relâmpago: recorde de ${S.quiz.best} acertos; últimos: ${qz.map(q => q.p).join(", ")}.</p>` : ""}</div>
     <div><h3>Onde você mais erra</h3>${piores.length ? `<ol class="pn-l">${piores.map(c => `<li>${esc(c.q)} <span class="lbl">(${S.cards[c.id].f} ${S.cards[c.id].f === 1 ? "erro" : "erros"}, semana ${c.w})</span></li>`).join("")}</ol>` : `<p class="lbl">Nenhum cartão errado ainda.</p>`}${semFracas.length ? `<p class="lbl">Semanas com mais anotações no caderno de erros: ${semFracas.map(([w, n]) => `semana ${w} (${n})`).join(", ")}.</p>` : ""}</div>
    </div>`;

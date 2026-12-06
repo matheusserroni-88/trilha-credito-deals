@@ -87,7 +87,7 @@ export async function abrirNoClaude(texto, btn) {
   try { await navigator.clipboard.writeText(texto); copiou = true; } catch (e) {}
   const q = encodeURIComponent(texto), url = q.length < 7000 ? "https://claude.ai/new?q=" + q : "https://claude.ai/new";
   window.open(url, "_blank", "noopener");
-  if (btn) { const o = btn.textContent; btn.textContent = copiou ? "Pedido copiado. Se não aparecer lá, cole" : "Abri o Claude. Copie o pedido abaixo"; setTimeout(() => { btn.textContent = o; }, 4000); }
+  if (btn) { const o = btn.innerHTML; btn.textContent = copiou ? "Pedido copiado. Se não aparecer lá, cole" : "Abri o Claude. Copie o pedido abaixo"; setTimeout(() => { btn.innerHTML = o; }, 4000); }
   return copiou;
 }
 
