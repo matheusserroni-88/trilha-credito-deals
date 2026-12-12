@@ -7,6 +7,7 @@ import { esc } from "./util.js";
 
 export const ABAS = [
   { id: "hoje", nome: "Hoje", g: "Estudar", i: "sunrise", d: "O plano do dia em 40 minutos" },
+  { id: "sp", nome: "Nível S&P", g: "Estudar", i: "gauge", d: "Entrevista na S&P: RH e parte técnica" },
   { id: "semana", nome: "Semana", g: "Estudar", i: "calendar-check", d: "Blocos, explicador e perguntas" },
   { id: "trilha", nome: "Trilha", g: "Estudar", i: "route", d: "As 20 semanas no mapa" },
   { id: "mapa", nome: "Mapa do crédito", g: "Estudar", i: "map", d: "Quem faz o quê e onde estão as vagas" },
@@ -23,7 +24,7 @@ export const ABAS = [
   { id: "metodo", nome: "Método", g: "Referência", i: "compass", d: "As regras que fazem funcionar" },
   { id: "ajustes", nome: "Ajustes", g: "Referência", i: "settings", d: "Progresso, backup, lembrete e tema" }
 ];
-const BARRA = ["hoje", "semana", "cartoes", "contas"];
+let BARRA = ["hoje", "semana", "cartoes", "contas"];
 const GRUPOS = [...new Set(ABAS.map(a => a.g))];
 const aba = id => ABAS.find(a => a.id === id);
 const valida = id => (aba(id) ? id : "hoje");
@@ -39,14 +40,28 @@ export function iniciarAbas(cb) {
   aoMudar = cb;
   const lado = document.getElementById("ladoNav");
   if (lado) lado.innerHTML = GRUPOS.map(g => `<p class="rot">${esc(g)}</p>` + ABAS.filter(a => a.g === g).map(a => link(a, "ln")).join("")).join("");
-  const barra = document.getElementById("abasBar");
-  if (barra) {
-    barra.innerHTML = BARRA.map(id => link(aba(id), "ab")).join("") + `<button class="ab" type="button" id="abMais" aria-haspopup="dialog">${ico("layout-grid")}<span class="nm">Mais</span>${selo("mais")}</button>`;
-    document.getElementById("abMais").onclick = abrirMais;
-  }
+  desenharBarra();
   window.addEventListener("hashchange", () => mostrar(location.hash.slice(1)));
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   mostrar(location.hash.slice(1));
+}
+
+/* barra de abas do celular: 4 atalhos e "Mais" */
+function desenharBarra() {
+  const barra = document.getElementById("abasBar"); if (!barra) return;
+  barra.innerHTML = BARRA.map(id => link(aba(id), "ab")).join("") + `<button class="ab" type="button" id="abMais" aria-haspopup="dialog">${ico("layout-grid")}<span class="nm">Mais</span>${selo("mais")}</button>`;
+  document.getElementById("abMais").onclick = abrirMais;
+  if (atual) {
+    barra.querySelectorAll("[data-aba]").forEach(a => { if (a.dataset.aba === atual) a.setAttribute("aria-current", "page"); });
+    document.getElementById("abMais").classList.toggle("on", !BARRA.includes(atual));
+  }
+  marcarSelo("mais", "");
+}
+/* troca os atalhos da barra (a S&P entra no lugar de Contas enquanto o processo seletivo estiver ativo) */
+export function definirBarra(ids) {
+  const novo = ids.filter(id => aba(id)).slice(0, 4);
+  if (novo.join() === BARRA.join()) return;
+  BARRA = novo; desenharBarra();
 }
 
 /* vai para uma aba; se já estiver nela, volta ao topo */

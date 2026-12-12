@@ -17,13 +17,14 @@ function montar() {
   const S = ctx.getS(), cw = ctx.cw(), ph = PHASES.find(p => p.weeks.includes(cw));
   const pool = ctx.pool();
   if (cfg.de === "vencidos") return ctx.due().slice(0, 30);
-  if (cfg.de === "semana") return ctx.allCards().filter(c => c.w === cw);
+  if (cfg.de === "semana") return ctx.allCards().filter(c => c.w === cw && !c.sp);
+  if (cfg.de === "sp") return ctx.allCards().filter(c => c.sp);
   if (cfg.de === "fase") return ctx.allCards().filter(c => ph && ph.weeks.includes(c.w));
   if (cfg.de === "erros") return pool.filter(c => (S.cards[c.id] && S.cards[c.id].f) > 0).sort((a, b) => S.cards[b.id].f - S.cards[a.id].f).slice(0, 30);
   return shuffle(pool).slice(0, 30);
 }
 function config() {
-  const ops = [["vencidos", "Vencidos hoje"], ["semana", "Semana atual"], ["fase", "Fase atual"], ["erros", "Os que você mais erra"], ["mistura", "Mistura dos liberados"]];
+  const ops = [["vencidos", "Vencidos hoje"], ["semana", "Semana atual"], ["fase", "Fase atual"], ["erros", "Os que você mais erra"], ["sp", "Nível S&P"], ["mistura", "Mistura dos liberados"]];
   box.innerHTML = `<div class="au"><p>Ouça a pergunta, responda em voz alta durante a pausa e confira com a resposta.</p>
    <div class="scopes" role="group" aria-label="Quais cartões">${ops.map(([k, l]) => `<button class="btn" data-de="${k}" aria-pressed="${cfg.de === k}">${l}</button>`).join("")}</div>
    <div class="scopes" role="group" aria-label="Pausa para pensar">${[3, 5, 8, 12].map(s => `<button class="btn" data-es="${s}" aria-pressed="${cfg.espera === s}">${s} s para pensar</button>`).join("")}</div>
@@ -38,7 +39,7 @@ function config() {
 }
 function tela() {
   const c = lista[i]; if (!c) return;
-  box.innerHTML = `<div class="au"><div class="ctag"><span>Semana ${c.w}</span><span>${i + 1} de ${lista.length}</span></div><p class="au-q">${esc(c.q)}</p>
+  box.innerHTML = `<div class="au"><div class="ctag"><span>${c.sp || c.w === 0 ? "Nível S&P" : "Semana " + c.w}</span><span>${i + 1} de ${lista.length}</span></div><p class="au-q">${esc(c.q)}</p>
    <div class="au-a" ${fase >= 2 ? "" : "hidden"}><p>${esc(c.a)}</p>${c.en ? `<p class="en" lang="en">${esc(c.en)}</p>` : ""}</div>
    <p class="lbl" id="auSt">${fase === 1 ? "Sua vez: responda em voz alta." : ""}</p>
    <div class="wbtns"><button class="btn pri" id="auPP">${tocando ? "Pausar" : "Continuar"}</button><button class="btn" id="auVolta" ${i ? "" : "disabled"}>Anterior</button><button class="btn" id="auPula">Próximo</button><button class="btn" id="auCfg">Trocar seleção</button></div></div>`;

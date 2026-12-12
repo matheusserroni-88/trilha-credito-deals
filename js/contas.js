@@ -8,6 +8,10 @@ const f0 = x => num(x, 0), f1 = x => num(x, 1), f2 = x => num(x, 2);
 const pc = (x, d = 1) => num(x, d) + "%";
 const B = x => `<b>${x}</b>`;
 
+const FX = ["mínimo", "modesto", "intermediário", "significativo", "agressivo", "muito alavancado"];
+function faixaFFO(v) { const k = v >= 60 ? 0 : v >= 45 ? 1 : v >= 30 ? 2 : v >= 20 ? 3 : v >= 12 ? 4 : 5; return FX[k] + [" (acima de 60%)", " (45% a 60%)", " (30% a 45%)", " (20% a 30%)", " (12% a 20%)", " (abaixo de 12%)"][k]; }
+function faixaDiv(v) { const k = v < 1.5 ? 0 : v < 2 ? 1 : v < 3 ? 2 : v < 4 ? 3 : v < 5 ? 4 : 5; return FX[k] + [" (abaixo de 1,5x)", " (1,5x a 2x)", " (2x a 3x)", " (3x a 4x)", " (4x a 5x)", " (acima de 5x)"][k]; }
+
 /* r: resposta na unidade mostrada; u: unidade; d: casas para mostrar; tol: tolerância absoluta */
 const T = [
   { id: "margem", w: 1, nome: "Margem EBITDA", gen() {
@@ -95,13 +99,40 @@ const T = [
         ? { q: `FIDC de ${B("R$ 100 mi")}: sênior ${B(sen)}, mezanino ${B(mez)} e subordinada ${B(sub)}. A carteira perde ${B(p + "%")}. Quanto a cota sênior perde, em R$ mi?`, r: lsen, u: "R$ mi", d: 0, tol: 0.3,
             p: [`Perda total = ${p}`, `Subordinada absorve ${f0(lsub)}, mezanino absorve ${f0(lmez)}`, `Sênior perde ${f0(lsen)}`], why: "As perdas sobem de baixo para cima; a sênior só perde depois de tudo abaixo dela." }
         : { q: `FIDC de ${B("R$ 100 mi")}: sênior ${B(sen)}, mezanino ${B(mez)} e subordinada ${B(sub)}. Qual a perda máxima da carteira, em %, sem a sênior perder nada?`, r: sub + mez, u: "%", d: 0, tol: 0.3,
-            p: [`Abaixo da sênior: mezanino + subordinada = ${mez} + ${sub} = ${sub + mez}`, `É a subordinação da sênior: ${sub + mez}% da carteira`], why: "O índice de subordinação mede exatamente esse colchão." }; } }
+            p: [`Abaixo da sênior: mezanino + subordinada = ${mez} + ${sub} = ${sub + mez}`, `É a subordinação da sênior: ${sub + mez}% da carteira`], why: "O índice de subordinação mede exatamente esse colchão." }; } },
+  /* ---------- Nível S&P (w: 0): liberados desde já, filtro próprio ---------- */
+  { id: "spffo", w: 0, sp: true, nome: "FFO/dívida (S&P)", gen() {
+      const e = R(300, 2000, 50), j = Math.round(e * R(0.15, 0.35, 0.01) / 5) * 5, t = Math.round(e * R(0.03, 0.1, 0.01) / 5) * 5, ffo = e - j - t, alvo = pick([9, 16, 25, 37, 52, 70]), d = Math.round(ffo / (alvo / 100) / 10) * 10, v = ffo / d * 100;
+      return { q: `EBITDA de ${B("R$ " + f0(e) + " mi")}, juros líquidos pagos de ${B("R$ " + f0(j) + " mi")}, impostos pagos de ${B("R$ " + f0(t) + " mi")} e dívida ajustada de ${B("R$ " + f0(d) + " mi")}. Qual o FFO/dívida?`, r: v, u: "%", d: 1, tol: 0.3,
+        p: [`FFO = EBITDA − juros pagos − impostos pagos = ${f0(e)} − ${f0(j)} − ${f0(t)} = ${f0(ffo)}`, `FFO/dívida = ${f0(ffo)} ÷ ${f0(d)} = ${pc(v)}`, `Na volatilidade padrão: ${faixaFFO(v)}`], why: "É um dos dois índices centrais do risco financeiro na S&P. Com juro alto, o FFO encolhe antes do EBITDA." }; } },
+  { id: "spaj", w: 0, sp: true, nome: "Dívida ajustada/EBITDA (S&P)", gen() {
+      const df = R(600, 4000, 50), l = R(50, 800, 10), pe = pick([0, 0, R(20, 150, 10)]), c = Math.min(R(100, 900, 10), Math.round((df + l) * 0.4 / 10) * 10), aj = df + l + pe - c, e = Math.max(25, Math.round(aj / pick([1.2, 1.8, 2.5, 3.4, 4.4, 5.8]) / 5) * 5), v = aj / e;
+      return { q: `Dívida financeira de ${B("R$ " + f0(df) + " mi")}, arrendamentos de ${B("R$ " + f0(l) + " mi")}${pe ? `, déficit do plano de pensão de ${B("R$ " + f0(pe) + " mi")}` : ""}, caixa disponível de ${B("R$ " + f0(c) + " mi")} e EBITDA de ${B("R$ " + f0(e) + " mi")}. Qual a dívida ajustada/EBITDA?`, r: v, u: "x", d: 2, tol: 0.05,
+        p: [`Dívida ajustada = ${f0(df)} + ${f0(l)}${pe ? ` + ${f0(pe)}` : ""} − ${f0(c)} = ${f0(aj)}`, `÷ EBITDA ${f0(e)} = ${f2(v)}x`, `Na volatilidade padrão: ${faixaDiv(v)}`], why: "A S&P soma à dívida o que funciona como dívida (arrendamentos, pensão) e desconta o caixa disponível." }; } },
+  { id: "spfrp", w: 0, sp: true, nome: "Nível de risco financeiro (S&P)", gen() {
+      const k = Math.floor(Math.random() * 6), cf = [70, 52, 37, 25, 16, 8][k], rf = [8, 5, 5, 3, 3, 3][k], cd = [1.0, 1.75, 2.5, 3.5, 4.5, 6.0][k], rd = [0.3, 0.15, 0.3, 0.3, 0.3, 0.8][k];
+      const f = R(cf - rf, cf + rf, 1), d = R(cd - rd, cd + rd, 0.1), nomes = ["mínimo", "modesto", "intermediário", "significativo", "agressivo", "muito alavancado"];
+      return { q: `FFO/dívida de ${B(pc(f, 0))} e dívida/EBITDA de ${B(f1(d) + "x")}, num setor de volatilidade padrão. Em qual nível de risco financeiro a empresa cai, de 1 (mínimo) a 6 (muito alavancado)?`, r: k + 1, u: "nível", d: 0, tol: 0,
+        p: [`FFO/dívida de ${pc(f, 0)}: ${faixaFFO(f)}`, `Dívida/EBITDA de ${f1(d)}x: ${faixaDiv(d)}`, `Nível ${k + 1}, ${nomes[k]}`], why: "Com o risco de negócio, esse nível define a âncora na matriz." }; } },
+  { id: "sprec", w: 0, sp: true, nome: "Degraus pela recuperação (S&P)", gen() {
+      const escala = ["CCC", "CCC+", "B−", "B", "B+", "BB−", "BB", "BB+", "BBB−", "BBB"], icr = pick(["B−", "B", "B+", "BB−", "BB"]);
+      const tab = [["1+", 100, 100, 3], ["1", 90, 99, 2], ["2", 70, 89, 1], ["3", 50, 69, 0], ["4", 30, 49, 0], ["5", 10, 29, -1], ["6", 0, 9, -2]], [nota, a, b, dg] = pick(tab), rec = R(a, b, 1), novo = escala[escala.indexOf(icr) + dg];
+      return { q: `Emissor com rating ${B(icr)}. A debênture tem recuperação estimada de ${B(rec + "%")} num default. Quantos degraus ela fica acima (+) ou abaixo (−) do emissor? Ex.: 1, 0 ou -1.`, r: dg, u: "degraus", d: 0, tol: 0,
+        p: [`Recuperação de ${rec}% é nota ${nota} (${a === b ? "100%" : `${a}% a ${b + 1 > 100 ? 100 : b + 1}%`})`, `Nota ${nota}: ${dg > 0 ? "+" + dg : dg === 0 ? "zero" : "−" + (-dg)} ${Math.abs(dg) === 1 ? "degrau" : "degraus"}`, `Rating da debênture: ${novo}`], why: "Quanto mais o credor recupera num default, mais a emissão sobe em relação ao emissor." }; } },
+  { id: "spliq", w: 0, sp: true, nome: "Liquidez: fontes/usos (S&P)", gen() {
+      const ve = R(200, 1200, 50), cp = R(150, 800, 10), dv = R(0, 200, 10), cg = R(0, 150, 10), us = ve + cp + dv + cg, alvo = us * pick([0.9, 1.1, 1.35, 1.7, 2.3]), cx = Math.round(alvo * R(0.2, 0.45, 0.05) / 10) * 10, li = pick([0, Math.round(alvo * R(0.1, 0.25, 0.05) / 10) * 10]), ffo = Math.max(10, Math.round((alvo - cx - li) / 10) * 10), fo = cx + ffo + li, v = fo / us;
+      return { q: `Para os próximos 12 meses: caixa de ${B("R$ " + f0(cx) + " mi")}, FFO esperado de ${B("R$ " + f0(ffo) + " mi")}${li ? ` e linhas comprometidas não sacadas de ${B("R$ " + f0(li) + " mi")}` : ""}; vencimentos de dívida de ${B("R$ " + f0(ve) + " mi")}, capex de ${B("R$ " + f0(cp) + " mi")}, dividendos de ${B("R$ " + f0(dv) + " mi")} e capital de giro de ${B("R$ " + f0(cg) + " mi")}. Quanto dá fontes/usos?`, r: v, u: "x", d: 2, tol: 0.03,
+        p: [`Fontes = ${f0(cx)} + ${f0(ffo)}${li ? ` + ${f0(li)}` : ""} = ${f0(fo)}`, `Usos = ${f0(ve)} + ${f0(cp)} + ${f0(dv)} + ${f0(cg)} = ${f0(us)}`, `Fontes/usos = ${f2(v)}x: ${v >= 2 ? "na faixa de excepcional (2x ou mais), sujeita aos outros testes" : v >= 1.5 ? "na faixa de forte (1,5x ou mais)" : v >= 1.2 ? "adequada (1,2x ou mais)" : v >= 1 ? "abaixo de adequada: o SACP fica limitado a bb+" : "usos maiores que as fontes: tende a fraca, com SACP limitado a b−"}`], why: "Liquidez abaixo de adequada põe teto no rating, por melhor que seja o resto." }; } },
+  { id: "spsf", w: 0, sp: true, nome: "FIDC: cobertura da perda (S&P)", gen() {
+      const pe = R(2, 8, 0.5), sb = R(10, 40, 1), v = sb / pe;
+      return { q: `A carteira de um FIDC tem perda esperada de ${B(pc(pe))} no cenário-base, e a cota sênior tem ${B(sb + "%")} de subordinação abaixo dela. Quantas vezes a subordinação cobre a perda esperada?`, r: v, u: "x", d: 1, tol: 0.06,
+        p: [`Cobertura = subordinação ÷ perda esperada = ${sb} ÷ ${f1(pe)}`, `= ${f1(v)} vezes`], why: "Quanto mais vezes o colchão cobre a perda do cenário-base, maior o estresse que a cota aguenta, e maior o rating. Os múltiplos exigidos por nota dependem do tipo de ativo e do critério." }; } }
 ];
-export const TIPOS = T.map(t => ({ id: t.id, w: t.w, nome: t.nome }));
+export const TIPOS = T.map(t => ({ id: t.id, w: t.w, nome: t.nome, sp: !!t.sp }));
 
 /* lê números no jeito brasileiro ou americano: 1.234,5 / 1234.5 / 18,5% / R$ 300 */
 function leituras(s) {
-  let t = String(s || "").trim().replace(/r\$|x|%|mi|dias|anos|\s/gi, "");
+  let t = String(s || "").trim().replace(/[−–]/g, "-").replace(/r\$|x|%|mi|dias|anos|degraus|degrau|n[ií]vel|\s/gi, "");
   if (!t) return [];
   if (t.includes(",")) return [Number(t.replace(/\./g, "").replace(",", "."))];
   /* "3.825" pode ser 3,825 (ponto decimal) ou 3825 (ponto de milhar): vale a leitura que fizer sentido */
@@ -110,14 +141,14 @@ function leituras(s) {
 }
 export const lerNumero = s => { const l = leituras(s); return l.length ? l[0] : NaN; };
 export const confere = (s, prob) => leituras(s).some(v => Number.isFinite(v) && Math.abs(v - prob.r) <= prob.tol + 1e-9);
-export const gerar = id => { const t = T.find(x => x.id === id); return t ? Object.assign({ tipo: id, nome: t.nome, w: t.w }, t.gen()) : null; };
+export const gerar = id => { const t = T.find(x => x.id === id); return t ? Object.assign({ tipo: id, nome: t.nome, w: t.w, sp: !!t.sp }, t.gen()) : null; };
 
 let ctx = null, root = null, filtro = "atual", fixo = "", prob = null, estado = "pergunta", seq = 0, sessao = { n: 0, ok: 0 };
-const fmtR = p => (p.u === "R$" ? "R$ " + num(p.r, p.d) : num(p.r, p.d) + (p.u === "%" ? "%" : p.u === "x" ? "x" : " " + p.u));
+const fmtR = p => (p.u === "R$" ? "R$ " + num(p.r, p.d) : p.u === "degraus" ? (p.r > 0 ? "+" : "") + num(p.r, 0) + (Math.abs(p.r) === 1 ? " degrau" : " degraus") : p.u === "nível" ? "nível " + num(p.r, 0) : num(p.r, p.d) + (p.u === "%" ? "%" : p.u === "x" ? "x" : " " + p.u));
 
 function elegiveis() {
   const cw = ctx.cw();
-  return T.filter(t => filtro === "tudo" ? true : filtro === "credito" ? (t.w >= 9 && t.w <= 12) || t.w >= 17 || ["alav", "cob"].includes(t.id) : t.w <= cw);
+  return T.filter(t => filtro === "tudo" ? true : filtro === "sp" ? t.sp : filtro === "credito" ? t.sp || (t.w >= 9 && t.w <= 12) || t.w >= 17 || ["alav", "cob"].includes(t.id) : !t.sp && t.w <= cw);
 }
 function sortear() {
   const S = ctx.getS(), st = S.contas || {}, ts = fixo ? T.filter(t => t.id === fixo) : elegiveis();
@@ -137,15 +168,18 @@ function registrar(ok) {
 
 export function montarContas(el, c) { root = el; ctx = c; prob = sortear(); estado = "pergunta"; desenhar(); }
 export function novoProblema(tipo) { fixo = tipo || ""; prob = sortear(); estado = "pergunta"; desenhar(); }
+/* abre o treino já num filtro (o Nível S&P usa "sp") */
+export function filtrarContas(f) { filtro = f; fixo = ""; prob = sortear(); estado = "pergunta"; if (root) desenhar(); }
+const rotT = t => t.sp ? "Nível S&P" : "semana " + t.w;
 
 function desenhar() {
   const S = ctx.getS(), st = S.contas || {}, opcoes = elegiveis();
-  const seg = [["atual", "Até a semana atual"], ["credito", "Só crédito"], ["tudo", "Tudo"]];
+  const seg = [["atual", "Até a semana atual"], ["credito", "Só crédito"], ["sp", "Nível S&P"], ["tudo", "Tudo"]];
   let h = `<div class="ct-top"><div class="scopes" role="group" aria-label="Quais contas">${seg.map(([k, l]) => `<button class="btn" data-f="${k}" aria-pressed="${filtro === k}">${l}</button>`).join("")}</div>
-   <label class="ct-sel">Tipo <select id="ctTipo"><option value="">Misturado, puxando o que você erra</option>${opcoes.map(t => `<option value="${t.id}" ${fixo === t.id ? "selected" : ""}>${esc(t.nome)} (semana ${t.w})</option>`).join("")}</select></label></div>`;
+   <label class="ct-sel">Tipo <select id="ctTipo"><option value="">Misturado, puxando o que você erra</option>${opcoes.map(t => `<option value="${t.id}" ${fixo === t.id ? "selected" : ""}>${esc(t.nome)} (${rotT(t)})</option>`).join("")}</select></label></div>`;
   if (!prob) h += `<p>Nenhum tipo liberado nesse filtro ainda.</p>`;
   else {
-    h += `<div class="ct-card"><div class="ctag"><span>${esc(prob.nome)}, semana ${prob.w}</span><span>${sessao.n ? `${sessao.ok} de ${sessao.n} nesta sessão${seq > 1 ? `, ${seq} seguidas` : ""}` : "valendo"}</span></div>
+    h += `<div class="ct-card"><div class="ctag"><span>${esc(prob.nome)}, ${rotT(prob)}</span><span>${sessao.n ? `${sessao.ok} de ${sessao.n} nesta sessão${seq > 1 ? `, ${seq} seguidas` : ""}` : "valendo"}</span></div>
      <p class="ct-q">${prob.q}</p>
      <form class="ct-f" id="ctForm" autocomplete="off"><input id="ctIn" inputmode="decimal" aria-label="Sua resposta" placeholder="Sua resposta" ${estado !== "pergunta" ? "disabled" : ""}><span class="ct-u">${esc(prob.u)}</span>
      ${estado === "pergunta" ? `<button class="btn pri">Conferir</button><button class="btn" type="button" id="ctVer">Não sei: ver resolução</button>` : `<button class="btn pri" type="button" id="ctProx">Próximo</button>`}</form>

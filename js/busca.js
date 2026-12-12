@@ -9,6 +9,7 @@ import { TIPOS } from "./contas.js";
 import { SEG } from "./ecossistema.js";
 import { abrirPainel, fecharPainel, norm } from "./ui.js";
 import { ABAS } from "./abas.js";
+import { RH as SP_RH, TEC as SP_TEC } from "./sp_dados.js";
 
 let ctx = null, idx = null;
 function indexar() {
@@ -16,11 +17,12 @@ function indexar() {
   ABAS.forEach(a => it.push({ g: "Abas", t: a.nome, x: a.d, go: () => ctx.ir(a.id) }));
   WEEKS.forEach(w => it.push({ g: "Semanas", t: `Semana ${w.n}: ${w.t}`, x: [w.g, ...w.d.map(d => d[1]), ...w.q, w.en].join(" "), go: () => ctx.openWeek(w.n) }));
   EXPL.forEach((sc, i) => it.push({ g: "Explicadores", t: sc.t, x: `semana ${i + 1} ` + sc.n.join(" "), go: () => ctx.openWeek(i + 1) }));
-  ctx.allCards().forEach(c => it.push({ g: "Cartões", t: c.q, x: c.a + " " + (c.en || ""), mais: `<p>${esc(c.a)}</p>${c.en ? `<p class="en" lang="en">${esc(c.en)}</p>` : ""}<p class="lbl">Semana ${c.w}</p>` }));
+  ctx.allCards().forEach(c => it.push({ g: "Cartões", t: c.q, x: c.a + " " + (c.en || ""), mais: `<p>${esc(c.a)}</p>${c.en ? `<p class="en" lang="en">${esc(c.en)}</p>` : ""}<p class="lbl">${c.sp || c.w === 0 ? "Nível S&P" : "Semana " + c.w}</p>` }));
+  SP_RH.concat(SP_TEC).forEach(x => it.push({ g: "Entrevista S&P", t: x.q, x: x.en + " " + x.r.join(" "), mais: `<ul>${x.r.map(r => `<li>${esc(r)}</li>`).join("")}</ul><p class="lbl" lang="en">${esc(x.en)}</p>` }));
   GLOSS.forEach(([pt, en, d]) => it.push({ g: "Glossário", t: `${pt} · ${en}`, x: d, mais: `<p>${esc(d)}</p>`, fala: en }));
   FRASES.forEach(([q, f]) => it.push({ g: "Frases de entrevista", t: f, x: q, mais: `<p class="lbl">${esc(q)}</p>`, fala: f }));
   F.forEach(f => it.push({ g: "Ferramentas", t: f.nome, x: f.campos.map(c => c[1]).join(" ") + " semanas " + f.sem.join(" "), go: () => ctx.ferramenta(f.id) }));
-  TIPOS.forEach(t => it.push({ g: "Treino de contas", t: t.nome, x: "conta problema exercício semana " + t.w, go: () => ctx.conta(t.id) }));
+  TIPOS.forEach(t => it.push({ g: "Treino de contas", t: t.nome, x: "conta problema exercício " + (t.sp ? "nível S&P rating" : "semana " + t.w), go: () => ctx.conta(t.id) }));
   SEG.forEach(s => it.push({ g: "Mapa do crédito", t: s.n, x: [s.o, s.q, s.d, s.e].join(" "), go: () => ctx.ir("#mapa") }));
   Object.values(MAT).forEach(m => it.push({ g: "Materiais", t: m.t, x: `${m.s} ${m.k}`, url: m.u }));
   it.forEach(x => { x.nt = norm(x.t); x.nx = norm(x.x); });

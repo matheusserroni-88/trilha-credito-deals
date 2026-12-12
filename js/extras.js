@@ -26,7 +26,7 @@ export function iniciarTema() {
 }
 
 /* ---------- impressão ---------- */
-function imprimir(html) {
+export function imprimir(html) {
   const a = document.getElementById("printArea"); a.innerHTML = html;
   const r = document.documentElement; r.classList.add("imprimindo");
   const tirar = () => { r.classList.remove("imprimindo"); a.innerHTML = ""; window.removeEventListener("afterprint", tirar); };

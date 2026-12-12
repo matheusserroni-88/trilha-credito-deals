@@ -1,16 +1,16 @@
 # Trilha de crédito, valuation e deals
 
-Site de estudo de 20 semanas para entrevistas de crédito, private credit, DCM, ECM, private equity e M&A.
+Site de estudo de 20 semanas para entrevistas de crédito, private credit, DCM, ECM, private equity e M&A, com um nível extra para o processo de estágio em ratings na S&P Global.
 
 **Endereço:** https://matheusserroni-88.github.io/trilha-credito-deals/
 
 ## Como o site se organiza
 
-Cada seção é uma aba, com o conteúdo e os recursos dela juntos. No computador, as abas ficam no menu lateral; no celular, Hoje, Semana, Cartões e Contas ficam na barra de baixo e o resto em "Mais". O endereço acompanha a aba (`#cartoes`, `#contas`, `#mapa`...), então o voltar do navegador funciona e dá para abrir direto numa aba.
+Cada seção é uma aba, com o conteúdo e os recursos dela juntos. No computador, as abas ficam no menu lateral; no celular, quatro atalhos ficam na barra de baixo e o resto em "Mais". Enquanto o processo da S&P estiver ativo (até 30 dias depois da data da entrevista), a barra mostra Hoje, Nível S&P, Semana e Cartões; depois, volta a Hoje, Semana, Cartões e Contas. O endereço acompanha a aba (`#cartoes`, `#contas`, `#mapa`...), então o voltar do navegador funciona e dá para abrir direto numa aba.
 
 | Grupo | Abas |
 |---|---|
-| Estudar | Hoje, Semana, Trilha, Mapa do crédito |
+| Estudar | Hoje, Nível S&P, Semana, Trilha, Mapa do crédito |
 | Praticar | Cartões, Contas, Simulado, Sabatina, Inglês |
 | Apoio | Ferramentas, Caderno de erros, Painel |
 | Referência | Materiais, Smart Fit, Método, Ajustes |
@@ -22,7 +22,7 @@ O visual é parente do Atlas de Paisagens: fundo azul-noite (ou areia, no tema c
 - **App no celular e no computador:** dá para instalar (no iPhone, Compartilhar e depois "Adicionar à Tela de Início") e funciona offline.
 - **Semana a semana:** explicador animado com narração, os 5 blocos com material gratuito, perguntas para responder sem olhar e folha da semana para imprimir.
 - **Cartões com revisão espaçada:** opção de escrever a resposta antes de ver, quiz relâmpago de 60 segundos e cartões em áudio (pergunta, pausa para pensar, resposta e a frase em inglês) com a tela acesa.
-- **Treino de contas:** 20 tipos de problema com números novos a cada vez, da margem EBITDA ao ICSD e à cascata de um FIDC, com resolução passo a passo. Os tipos que você mais erra aparecem mais.
+- **Treino de contas:** 26 tipos de problema (6 do Nível S&P) com números novos a cada vez, da margem EBITDA ao ICSD e à cascata de um FIDC, com resolução passo a passo. Os tipos que você mais erra aparecem mais.
 - **Simulado de entrevista** com tempo e autocorreção; o botão "Pedir correção ao Claude" leva tudo para uma conversa nova.
 - **Sabatina e feedback de inglês:** fora do Claude, o botão monta o pedido completo e abre o claude.ai.
 - **Ferramentas com micro Excel:** 9 calculadoras, cada uma com a mesma conta montada em planilha, e a planilha livre.
@@ -34,6 +34,17 @@ O visual é parente do Atlas de Paisagens: fundo azul-noite (ou areia, no tema c
 A voz e o ditado usam os do próprio navegador (Chrome e Edge no computador; Chrome e Safari no celular).
 
 Existe também uma versão dentro do Claude (https://claude.ai/artifact/XCdg7TCepyxY7JGSvMz7bi), com a sabatina e o feedback rodando na própria página e o progresso salvo na conta. Ela é separada: não recebeu as novidades desta versão, e o progresso das duas não se mistura.
+
+## Nível S&P
+
+Aba liberada desde já, fora das 20 semanas, para o estágio em ratings na S&P Global em São Paulo. A data da entrevista fica editável no Plano, e a faixa no topo do Hoje conta os dias.
+
+- **Plano:** contagem regressiva, etapas do processo, agenda dos dias até a entrevista, como deve ser a conversa, a cola para imprimir e um campo para anotar tudo depois.
+- **RH:** pitch editável em português e inglês com cronômetro, as 3 razões para a S&P, histórias no formato STAR, ponto a desenvolver, 16 perguntas prováveis com roteiro, o que perguntar e o que não dizer.
+- **A S&P, Ratings, Metodologia, Estruturados e América do Sul:** a empresa e o time de São Paulo pelas vagas, a escala com o default de cada categoria, perspectiva e CreditWatch, como nasce um rating, escala nacional e teto soberano, a matriz de âncora interativa, faixas do risco financeiro, liquidez, bancos (o caso Banco do Brasil), recuperação, a cascata de perdas de um FIDC e os ratings soberanos da região.
+- **Treino:** simulado de RH e técnico com cronômetro (português ou inglês), o case da Logística Alfa passo a passo e atalhos para os 33 cartões da S&P, os 6 tipos de conta da S&P e a sabatina no escopo "Entrevista S&P".
+
+Os cartões da S&P entram na revisão diária aos poucos (9 por dia) e podem sair dela pela chave no Treino. O conteúdo fica em `js/sp_dados.js`, com as fontes de cada número.
 
 ## As fases
 
@@ -58,6 +69,8 @@ js/explicadores.js    20 explicadores animados (um por semana), o do Mapa do cr�
 js/ferramentas.js     9 calculadoras (covenant, ponte EV/IFRS 16, DCF, paper LBO, accretion/dilution, retorno de um empréstimo,
                       capacidade de dívida, dívida pelo ICSD e cascata de perdas), cada uma com o modo "Como fica no Excel"
 js/ecossistema.js     o Mapa do crédito (a ponte entre as semanas 16 e 17)
+js/sp.js              a aba Nível S&P: plano, RH, partes técnicas, matriz, cascata do FIDC, simulado e case
+js/sp_dados.js        o conteúdo do Nível S&P (pitch, histórias, perguntas, cartões, soberanos, fontes)  ← edite aqui
 js/contas.js          treino de contas: geradores de problema, conferência e resolução
 js/quiz.js            quiz relâmpago
 js/audio.js           cartões em áudio

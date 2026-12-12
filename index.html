@@ -58,6 +58,7 @@
 
 <!-- ================= HOJE ================= -->
 <section class="view" id="hoje">
+  <a class="sp-hoje" id="hojeSP" href="#sp" hidden></a>
   <div class="hero hoje-hero">
     <div class="hh-cab"><p class="rot" id="hojeData">Hoje</p><h1 id="hojeTit">Bom dia.</h1></div>
     <div class="anel" id="hojeAnel" aria-hidden="true"></div>
@@ -125,6 +126,12 @@
   <div id="mapaBody"></div>
 </section>
 
+<!-- ================= NÍVEL S&P ================= -->
+<section class="view" id="sp" hidden>
+  <header class="vh"><p class="rot">Nível extra · liberado agora</p><h1>Nível S&amp;P</h1><p class="lede">Preparação para o estágio em ratings na S&amp;P Global, em São Paulo. Primeiro a conversa com o RH; depois a parte técnica das próximas fases.</p></header>
+  <div id="spBody"></div>
+</section>
+
 <!-- ================= CARTÕES ================= -->
 <section class="view" id="cartoes" hidden>
   <header class="vh"><p class="rot">Praticar</p><h1>Cartões</h1><p class="lede">Revisão espaçada: acertou, o cartão volta mais tarde; errou, volta amanhã. No máximo 20 por dia.</p></header>
@@ -170,6 +177,7 @@
       <button class="btn" data-s="phase" aria-pressed="false">Fase atual</button>
       <button class="btn" data-s="weak" aria-pressed="false">Cartões que mais erro</button>
       <button class="btn" data-s="all" aria-pressed="false">Tudo até agora</button>
+      <button class="btn" data-s="sp" aria-pressed="false">Entrevista S&amp;P</button>
     </div>
     <div class="wbtns"><button class="btn pri" id="sbStart">Começar sabatina</button><button class="btn" id="sbStop" hidden>Parar</button></div>
     <div class="log" id="sbLog" aria-live="polite"></div>

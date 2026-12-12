@@ -1,27 +1,29 @@
 /* App da trilha: estado, sincronização com a conta, abas, mapa, semana, cartões, sabatina, inglês, erros e glossário. */
-import { $, $$, esc, today, addDays, fmt, parse, iso } from "./util.js";
+import { $, $$, esc, today, addDays, fmt, parse, iso, shuffle } from "./util.js";
 import { PHASES, MAT, EXTRA, WEEKS, CARDS, SF } from "./conteudo.js";
 import { montarExplicador, ligarVoz, pararExplicador } from "./explicadores.js";
 import { montarFerramentas, TOOLS_BY_WEEK, toolName, ligarPlanilhas } from "./ferramentas.js";
 import { montarMapa, statusMapa } from "./ecossistema.js";
 import { criarVoz, criarDitado, abrirNoClaude } from "./nativo.js";
-import { montarContas, novoProblema } from "./contas.js";
+import { montarContas, novoProblema, filtrarContas } from "./contas.js";
 import { abrirQuiz } from "./quiz.js";
 import { abrirAudio } from "./audio.js";
 import { desenharPainel } from "./painel.js";
 import { iniciarSessao } from "./sessao.js";
 import { abrirBusca } from "./busca.js";
-import { iniciarTema, imprimirSemana, imprimirFase, iniciarBackup, iniciarLembrete, abrirAtalhos } from "./extras.js";
+import { iniciarTema, imprimirSemana, imprimirFase, iniciarBackup, iniciarLembrete, abrirAtalhos, imprimir } from "./extras.js";
 import { iniciarPWA } from "./pwa.js";
 import { painelAberto, toast, festejar } from "./ui.js";
-import { iniciarAbas, ir, vistaAtual, marcarSelo } from "./abas.js";
+import { iniciarAbas, ir, vistaAtual, marcarSelo, definirBarra } from "./abas.js";
 import { ico } from "./icones.js";
 import { montarSimulado } from "./simulado.js";
 import { GLOSS, FRASES } from "./glossario.js";
+import { montarSP, pararSP, atualizarSP, estadoSP, diasAte } from "./sp.js";
+import { SP_CARDS, SP_DATA, RH as SP_RH, TEC as SP_TEC } from "./sp_dados.js";
 
 /* ---------- estado ---------- */
 const KEY = "trilha-credito-deals-v1";
-const blank = () => ({ v: 1, start: "2026-12-07", done: {}, wk: {}, cards: {}, errs: [], en: {}, custom: [], log: {}, sims: [], voc: {}, sheets: {}, ponte: "", contas: {}, quiz: { best: 0, hist: [] }, updated: 0 });
+const blank = () => ({ v: 1, start: "2026-12-07", done: {}, wk: {}, cards: {}, errs: [], en: {}, custom: [], log: {}, sims: [], voc: {}, sheets: {}, ponte: "", contas: {}, quiz: { best: 0, hist: [] }, sp: { on: true, data: SP_DATA, feito: {}, etapas: {}, rh: {}, notas: "", pitch: {} }, updated: 0 });
 let S = blank();
 try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); if (o && o.v === 1) S = Object.assign(blank(), o); } } catch (e) {}
 
@@ -58,11 +60,30 @@ const feitosNa = n => WEEKS[n - 1].d.filter((x, k) => S.done[tid(n, k)]).length;
 
 /* ---------- cartões ---------- */
 const INT = [0, 1, 2, 4, 8, 16];
-const allCards = () => CARDS.concat(S.custom || []);
-function syncCards() { const w = cw(); for (const c of allCards()) if (c.w <= w && !S.cards[c.id]) S.cards[c.id] = { b: 1, due: today(), f: 0 }; }
-function dueList() { const t = today(); return allCards().filter(c => S.cards[c.id] && S.cards[c.id].due <= t).sort((a, b) => S.cards[a.id].b - S.cards[b.id].b || a.w - b.w); }
-let q = [], qi = 0, shown = false, requeued = new Set(), practice = false;
-function startSession(p) { practice = !!p; q = practice ? allCards().filter(c => c.w === cw()) : dueList().slice(0, 20); qi = 0; shown = false; requeued = new Set(); renderCard(); $("#card").focus({ preventScroll: true }); }
+const allCards = () => CARDS.concat(SP_CARDS, S.custom || []);
+/* cartões do Nível S&P: semana 0, liberados desde já; entram na revisão diária enquanto a chave estiver ligada */
+const ehSP = c => !!c.sp || c.w === 0;
+const spOn = () => !S.sp || S.sp.on !== false;
+const rotC = c => ehSP(c) ? "Nível S&P" : "Semana " + c.w;
+const rotW = w => +w === 0 ? "Nível S&P" : "Semana " + w;
+const ordW = c => ehSP(c) ? cw() : c.w;
+/* os 33 da S&P entram aos poucos: 9 vencem hoje, 9 amanhã e assim por diante, para não afogar a revisão */
+function syncCards() {
+  const w = cw(), t = today(); let k = 0;
+  for (const c of allCards()) if (c.w <= w && !S.cards[c.id] && (spOn() || !ehSP(c))) S.cards[c.id] = { b: 1, due: c.sp ? addDays(t, Math.floor(k++ / 9)) : t, f: 0 };
+}
+function dueList() { const t = today(), on = spOn(); return allCards().filter(c => S.cards[c.id] && S.cards[c.id].due <= t && (on || !ehSP(c))).sort((a, b) => S.cards[a.id].b - S.cards[b.id].b || ordW(a) - ordW(b)); }
+let q = [], qi = 0, shown = false, requeued = new Set(), practice = false, baralho = "";
+function startSession(p, deck) {
+  practice = !!p; baralho = deck || "";
+  if (deck === "sp") {
+    const sp = allCards().filter(ehSP), t = today();
+    for (const c of sp) if (!S.cards[c.id]) S.cards[c.id] = { b: 1, due: t, f: 0 };
+    const venc = sp.filter(c => S.cards[c.id].due <= t).sort((a, b) => S.cards[a.id].b - S.cards[b.id].b);
+    practice = !venc.length; q = venc.length ? venc.slice(0, 20) : shuffle(sp).slice(0, 15);
+  } else q = practice ? allCards().filter(c => c.w === cw() && !ehSP(c)) : dueList().slice(0, 20);
+  qi = 0; shown = false; requeued = new Set(); renderCard(); $("#card").focus({ preventScroll: true });
+}
 function grade(ok) {
   const c = q[qi]; if (!c) return; const st = S.cards[c.id];
   if (st) {
@@ -176,7 +197,19 @@ function renderMini(cur, d) {
   const pct = Math.round(d / (NW * 5) * 100);
   $("#miniTrilha").innerHTML = `<div class="mt-top"><p class="rot">Sua trilha</p>${ico("arrow-right")}</div><p class="mt-l">${cur > NW ? "Concluída" : `Semana ${cur}`}<small>de ${NW} · ${pct}% dos blocos</small></p><div class="mt-dots">${grupos}</div>`;
 }
+/* faixa da entrevista na S&P no topo do Hoje; some uma semana depois da data */
+function renderSPHoje() {
+  const el = $("#hojeSP"); if (!el) return;
+  const sp = estadoSP(S), n = diasAte(sp.data);
+  if (n < -7) { el.hidden = true; return; }
+  const quando = n > 1 ? `em ${n} dias` : n === 1 ? "amanhã" : n === 0 ? "hoje" : `foi em ${fmt(sp.data)}`;
+  el.hidden = false;
+  el.innerHTML = `${ico("gauge")}<span><b>Entrevista na S&P ${quando}</b><small>${n >= 0 ? "Conversa com o RH. Pitch, histórias, perguntas e o plano até lá no Nível S&P." : "Anote como foi e siga para a parte técnica do Nível S&P."}</small></span>${ico("arrow-right", "seta")}`;
+}
+/* enquanto o processo estiver ativo, a S&P ganha um atalho na barra do celular */
+function barra() { definirBarra(diasAte(estadoSP(S).data) >= -30 ? ["hoje", "sp", "semana", "cartoes"] : ["hoje", "semana", "cartoes", "contas"]); }
 function renderToday() {
+  renderSPHoje();
   const due = dueList().length, m20 = Math.min(due, 20);
   $("#tRev").innerHTML = due ? `<b class="tr-n num">${m20}</b>${m20 === 1 ? "cartão vence" : "cartões vencem"} hoje${due > 20 ? ` (há ${due} pendentes; o resto fica para amanhã)` : ""}.` : "Nenhum cartão vence hoje. Se sobrar tempo, pratique os da semana.";
   $("#tRev").closest(".passo").classList.toggle("feito", !due);
@@ -262,19 +295,20 @@ function renderBoxes() {
   const mx = Math.max(1, ...cnt.slice(1)), lab = ["", "Caixa 1: 1 dia", "Caixa 2: 2 dias", "Caixa 3: 4 dias", "Caixa 4: 8 dias", "Caixa 5: 16+ dias"];
   $("#boxes").innerHTML = [1, 2, 3, 4, 5].map(b => `<div class="row"><span>${lab[b]}</span><div class="bar"><i style="width:${(cnt[b] / mx * 100).toFixed(1)}%"></i></div><span class="n">${cnt[b]}</span></div>`).join("");
   const nc = (S.custom || []).length;
-  $("#cardStat").textContent = `${act.length} de ${allCards().length} cartões liberados${nc ? `, ${nc} ${nc === 1 ? "criado" : "criados"} por você` : ""}. Cada semana concluída libera os da próxima.`;
+  $("#cardStat").textContent = `${act.length} de ${allCards().length} cartões liberados${nc ? `, ${nc} ${nc === 1 ? "criado" : "criados"} por você` : ""}. Cada semana concluída libera os da próxima; os ${SP_CARDS.length} do Nível S&P já estão liberados${spOn() ? "" : ", fora da revisão diária"}.`;
 }
 function renderCard() {
   const el = $("#card");
   if (!q.length || qi >= q.length) {
     const due = dueList().length, fin = q.length && qi >= q.length, m20 = Math.min(due, 20);
-    el.innerHTML = `<div class="ctag"><span>${fin ? "Sessão concluída" : "Revisão de hoje"}</span></div><div class="cq">${fin ? "Pronto por hoje." : (due ? `${m20} ${m20 === 1 ? "cartão" : "cartões"} para revisar.` : "Nada vence hoje.")}</div><p style="margin:0;color:var(--mut)">${fin ? "Os que você errou voltam amanhã. Anote no caderno o que ainda não sabe explicar." : "Responda em voz alta antes de virar o cartão. Vale a resposta que você daria numa entrevista."}</p><div class="cbtn">${due && !fin ? `<button class="btn pri" id="cStart">${ico("play")}Começar</button>` : ""}<button class="btn" id="cPrac">Praticar os da semana ${cw()}</button></div>`;
+    el.innerHTML = `<div class="ctag"><span>${fin ? "Sessão concluída" : "Revisão de hoje"}</span></div><div class="cq">${fin ? "Pronto por hoje." : (due ? `${m20} ${m20 === 1 ? "cartão" : "cartões"} para revisar.` : "Nada vence hoje.")}</div><p style="margin:0;color:var(--mut)">${fin ? "Os que você errou voltam amanhã. Anote no caderno o que ainda não sabe explicar." : "Responda em voz alta antes de virar o cartão. Vale a resposta que você daria numa entrevista."}</p><div class="cbtn">${due && !fin ? `<button class="btn pri" id="cStart">${ico("play")}Começar</button>` : ""}<button class="btn" id="cPrac">Praticar os da semana ${cw()}</button><button class="btn" id="cSP">Cartões da S&P</button></div>`;
     const s = $("#cStart"); if (s) s.onclick = () => startSession(false);
     $("#cPrac").onclick = () => startSession(true);
+    $("#cSP").onclick = () => startSession(false, "sp");
     if (!fin) q = []; return;
   }
   const c = q[qi], st = S.cards[c.id] || { b: 1 }, left = q.length - qi;
-  el.innerHTML = `<div class="ctag"><span>Semana ${c.w}${String(c.id).startsWith("u") ? ", criado por você" : ""}${practice ? ", prática livre" : ", caixa " + st.b}</span><span>faltam ${left}</span></div><div class="cq">${esc(c.q)}</div>${shown ? `<div class="ca"><p>${esc(c.a)}</p>${c.en ? `<p class="en"><b>Em inglês:</b> <span lang="en">${esc(c.en)}</span> <button class="lnk spk" id="cSay" type="button">ouvir</button></p>` : ""}</div>` : ""}<div class="cbtn">${shown ? `<button class="btn nao" id="cNo">Errei</button><button class="btn sim" id="cYes">Acertei</button>` : `<button class="btn pri" id="cShow">Mostrar resposta</button>`}</div>`;
+  el.innerHTML = `<div class="ctag"><span>${rotC(c)}${String(c.id).startsWith("u") ? ", criado por você" : ""}${practice ? ", prática livre" : ", caixa " + st.b}</span><span>faltam ${left}</span></div><div class="cq">${esc(c.q)}</div>${shown ? `<div class="ca"><p>${esc(c.a)}</p>${c.en ? `<p class="en"><b>Em inglês:</b> <span lang="en">${esc(c.en)}</span> <button class="lnk spk" id="cSay" type="button">ouvir</button></p>` : ""}</div>` : ""}<div class="cbtn">${shown ? `<button class="btn nao" id="cNo">Errei</button><button class="btn sim" id="cYes">Acertei</button>` : `<button class="btn pri" id="cShow">Mostrar resposta</button>`}</div>`;
   if (escrever()) { const ca = el.querySelector(".ca"); if (shown && ca) ca.insertAdjacentHTML("beforebegin", `<div class="c-mine"><b>Você escreveu:</b> ${minha ? esc(minha) : "<i>nada</i>"}</div>`); else if (!shown) { const cq = el.querySelector(".cq"); cq.insertAdjacentHTML("afterend", `<textarea class="c-in" id="cMine" aria-label="Sua resposta antes de ver" placeholder="Escreva sua resposta, depois mostre a referência"></textarea>`); const ta = $("#cMine"); ta.value = minha; ta.oninput = () => { minha = ta.value; }; } }
   if (shown) { $("#cNo").onclick = () => { minha = ""; grade(false); }; $("#cYes").onclick = () => { minha = ""; grade(true); }; const sy = $("#cSay"); if (sy) sy.onclick = () => speak(c.en, "en"); }
   else $("#cShow").onclick = () => { const ta = $("#cMine"); if (ta) minha = ta.value; shown = true; renderCard(); };
@@ -293,11 +327,11 @@ document.addEventListener("keydown", e => {
 let cardFrom = null;
 function renderErrs() {
   const sel = $("#eWk"), v = sel.value || String(cw());
-  sel.innerHTML = WEEKS.map(w => `<option value="${w.n}">Semana ${w.n}</option>`).join(""); sel.value = v;
+  sel.innerHTML = WEEKS.map(w => `<option value="${w.n}">Semana ${w.n}</option>`).join("") + `<option value="0">Nível S&P</option>`; sel.value = v;
   const L = S.errs.slice().reverse();
   $("#errCount").textContent = L.length ? `${L.length} ${L.length === 1 ? "anotação" : "anotações"}.` : "";
-  $("#eList").innerHTML = L.length ? L.map(e => e.id === cardFrom ? `<li class="mk"><span class="ew">Novo cartão, semana ${e.w}</span><div class="mkf"><input type="text" id="mkQ" aria-label="Pergunta do cartão" placeholder="Pergunta"><textarea id="mkA" aria-label="Resposta do cartão" placeholder="Resposta certa">${esc(e.t)}</textarea><p class="lbl" id="mkMsg"></p><div class="wbtns">${sample ? `<button class="btn" id="mkAi">Sugerir com o Claude</button>` : ""}<button class="btn pri" id="mkOk">Salvar cartão</button><button class="btn" id="mkNo">Cancelar</button></div></div></li>`
-    : `<li><span class="ew">Semana ${e.w}, ${fmt(e.d)}${e.c ? ", virou cartão" : ""}</span><span>${esc(e.t)}</span><span class="ebtn">${e.c ? "" : `<button class="btn x" data-mk="${esc(e.id)}">Virar cartão</button>`}<button class="btn x" data-id="${esc(e.id)}" aria-label="Apagar anotação">Apagar</button></span></li>`).join("")
+  $("#eList").innerHTML = L.length ? L.map(e => e.id === cardFrom ? `<li class="mk"><span class="ew">Novo cartão, ${+e.w === 0 ? "Nível S&P" : "semana " + e.w}</span><div class="mkf"><input type="text" id="mkQ" aria-label="Pergunta do cartão" placeholder="Pergunta"><textarea id="mkA" aria-label="Resposta do cartão" placeholder="Resposta certa">${esc(e.t)}</textarea><p class="lbl" id="mkMsg"></p><div class="wbtns">${sample ? `<button class="btn" id="mkAi">Sugerir com o Claude</button>` : ""}<button class="btn pri" id="mkOk">Salvar cartão</button><button class="btn" id="mkNo">Cancelar</button></div></div></li>`
+    : `<li><span class="ew">${rotW(e.w)}, ${fmt(e.d)}${e.c ? ", virou cartão" : ""}</span><span>${esc(e.t)}</span><span class="ebtn">${e.c ? "" : `<button class="btn x" data-mk="${esc(e.id)}">Virar cartão</button>`}<button class="btn x" data-id="${esc(e.id)}" aria-label="Apagar anotação">Apagar</button></span></li>`).join("")
     : `<li class="empty">Nada anotado ainda. Anote só o que errou, com a forma certa ao lado. Depois, transforme a anotação em cartão para ela voltar na revisão.</li>`;
   $$("#eList button[data-id]").forEach(b => b.onclick = () => { S.errs = S.errs.filter(x => x.id !== b.dataset.id); save(); renderErrs(); });
   $$("#eList button[data-mk]").forEach(b => b.onclick = () => { cardFrom = b.dataset.mk; renderErrs(); $("#mkQ").focus(); });
@@ -316,7 +350,7 @@ function renderErrs() {
     ai.disabled = false;
   };
 }
-function addErr(t, w) { t = String(t).trim(); if (!t) return false; S.errs.push({ id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: today(), w: w || cw(), t: t.slice(0, 400) }); if (S.errs.length > 200) S.errs = S.errs.slice(-200); return true; }
+function addErr(t, w) { t = String(t).trim(); if (!t) return false; S.errs.push({ id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), d: today(), w: w === 0 ? 0 : (w || cw()), t: t.slice(0, 400) }); if (S.errs.length > 200) S.errs = S.errs.slice(-200); return true; }
 $("#eForm").onsubmit = e => { e.preventDefault(); if (!addErr($("#eTxt").value, +$("#eWk").value)) { $("#eTxt").focus(); return; } $("#eTxt").value = ""; logAct(); save(); renderErrs(); renderHeat(); };
 $("#qErr").onsubmit = e => { e.preventDefault(); if (!addErr($("#qErrIn").value, cw())) { $("#qErrIn").focus(); return; } $("#qErrIn").value = ""; logAct(); save(); renderErrs(); renderHeat(); toast("Anotado no caderno de erros.", "Ver caderno", () => ir("erros")); };
 
@@ -397,7 +431,8 @@ $("#gTbl").addEventListener("click", e => { const b = e.target.closest("[data-sa
 /* ---------- sabatina ---------- */
 let scope = "week", chat = [], ctl = null, busy = false;
 function topic() {
-  const n = cw(), act = allCards().filter(c => c.w <= n);
+  const n = cw(), act = allCards().filter(c => !ehSP(c) && c.w <= n);
+  if (scope === "sp") return { title: "Entrevista de estágio em ratings na S&P Global, em São Paulo", goal: "Conversa com o RH (trajetória, motivação, disponibilidade) e perguntas técnicas de rating", qs: SP_RH.map(x => x.q).concat(SP_TEC.map(x => x.q)), cards: allCards().filter(ehSP) };
   if (scope === "phase") { const p = PHASES[WEEKS[n - 1].p - 1], ws = p.weeks.filter(x => x <= n); return { title: `Fase ${p.n}: ${p.name} (semanas ${ws.join(", ")})`, goal: ws.map(x => WEEKS[x - 1].t).join("; "), qs: ws.flatMap(x => WEEKS[x - 1].q), cards: act.filter(c => ws.includes(c.w)) }; }
   if (scope === "weak") { let L = act.filter(c => S.cards[c.id] && S.cards[c.id].f > 0).sort((a, b) => S.cards[b.id].f - S.cards[a.id].f).slice(0, 8); if (!L.length) L = act.filter(c => !S.cards[c.id] || S.cards[c.id].b <= 2).slice(-8); return { title: "Os pontos em que o aluno mais erra", goal: "", qs: [], cards: L }; }
   if (scope === "all") { const step = Math.max(1, Math.floor(act.length / 16)); return { title: `Tudo até a semana ${n}`, goal: "", qs: [], cards: act.filter((c, i) => i % step === 0).slice(0, 16) }; }
@@ -405,6 +440,20 @@ function topic() {
 }
 function rules() {
   const t = topic(), errs = S.errs.slice(-8).map(e => e.t);
+  if (scope === "sp") return `Você conduz uma simulação de entrevista para o estágio em ratings da S&P Global Ratings em São Paulo (Student Worker). O candidato é um estudante brasileiro de Administração, estagiário de Cash Management no Bradesco Corporate, finalista de um desafio de equity research do Goldman Sachs com uma tese sobre a WEG.
+Comece como a recrutadora do RH; depois de 5 perguntas, passe a ser um analista do time e faça perguntas técnicas.
+Perguntas de referência: ${t.qs.join(" | ")}
+Conteúdo técnico de referência:
+${t.cards.map(c => "- P: " + c.q + " | R: " + c.a).join("\n")}
+${errs.length ? "Erros recentes do caderno dele: " + errs.join(" | ") + "\n" : ""}
+Regras:
+1. Uma pergunta por mensagem e pare. Sem dicas depois da pergunta.
+2. Alterne português e inglês: pelo menos uma a cada três perguntas em inglês, como a S&P costuma fazer.
+3. A partir da segunda mensagem, comece com um veredito curto ("Boa.", "Parcial." ou "Fraca.") e uma frase do porquê, olhando conteúdo, estrutura (situação, ação, resultado) e clareza. Em inglês, aponte uma palavra ou construção que soaria melhor.
+4. Se a resposta for vaga, peça um exemplo concreto ou um número antes de seguir.
+5. Cobre os pontos de RH: por que S&P, por que ratings, por que sair do banco, disponibilidade de 30 horas por semana, pontos fracos e perguntas para fazer.
+6. Sem elogios vazios. No máximo 90 palavras por mensagem.
+7. Se o candidato escrever "fim", resuma em 5 linhas: o que soou forte, o que soou fraco, a frase que ele deve reescrever e as duas perguntas que deve treinar de novo.`;
   return `Você é um tutor socrático exigente. O aluno é um estudante brasileiro de Administração que se prepara para entrevistas de crédito, private credit, DCM, ECM, private equity e M&A.
 Tema da sabatina: ${t.title}.
 ${t.goal ? "Objetivo: " + t.goal + "\n" : ""}Conteúdo de referência (o que ele já estudou):
@@ -498,8 +547,9 @@ function selos() {
   const due = Math.min(dueList().length, 99);
   marcarSelo("cartoes", due || "");
   marcarSelo("mapa", curWeek() >= 17 && curWeek() <= NW && !S.ponte ? "novo" : "");
+  marcarSelo("sp", !estadoSP(S).visto ? "novo" : "");
 }
-function renderAll() { renderHeader(); drawMap(); renderToday(); renderWeek(); renderBoxes(); renderCard(); renderErrs(); renderTrail(); if (enW > NW) enW = NW; renderEn(); renderVoc(); statusMapa(); renderPainel(); setStore(store); selos(); }
+function renderAll() { barra(); renderHeader(); drawMap(); renderToday(); renderWeek(); renderBoxes(); renderCard(); renderErrs(); renderTrail(); if (enW > NW) enW = NW; renderEn(); renderVoc(); statusMapa(); renderPainel(); setStore(store); selos(); atualizarSP(); }
 
 syncCards(); renderMat(); renderGloss(); renderFrases(); renderVoc();
 ligarPlanilhas({ get: id => (S.sheets || {})[id] || null, set: (id, cells) => { S.sheets = S.sheets || {}; if (cells) S.sheets[id] = cells; else delete S.sheets[id]; save(); } });
@@ -508,6 +558,10 @@ const CTX = {
   refresh: () => renderAll(), openWeek, tts: () => tts, speak, ir,
   ferramenta: id => { montarFerramentas($("#toolBody"), id); ir("ferramentas"); },
   conta: id => { novoProblema(id); ir("contas"); },
+  cartoesSP: () => { startSession(false, "sp"); ir("cartoes"); },
+  contasSP: () => { filtrarContas("sp"); ir("contas"); },
+  sabatinaSP: () => { scope = "sp"; $$("#scopes button").forEach(x => x.setAttribute("aria-pressed", x.dataset.s === "sp")); renderAI(); ir("sabatina"); },
+  imprimir, addErr: (t, w) => { if (addErr(t, w)) { save(); renderErrs(); } },
   substituir: n => { S = Object.assign(blank(), JSON.parse(JSON.stringify(n))); syncCards(); save(); view = cw(); enW = cw(); xpWeek = 0; montarContas($("#ctBody"), CTX); renderAll(); }
 };
 function renderPainel() { const el = $("#pnBody"); if (el) desenharPainel(el, CTX); }
@@ -532,10 +586,12 @@ montarContas($("#ctBody"), CTX);
 iniciarBackup(CTX);
 iniciarLembrete();
 const mapa = () => montarMapa($("#mapaBody"), { lido: () => S.ponte || "", marcar: () => { S.ponte = S.ponte ? "" : today(); if (S.ponte) { logAct(); toast("Mapa do crédito marcado como lido. A fase 5 está liberada."); } save(); renderAll(); }, abrir17: () => openWeek(17), feito: () => { logAct(); save(); renderHeat(); } });
-mapa(); montarFerramentas($("#toolBody")); renderAll(); tRender(); renderAI(); iniciarPWA();
+mapa(); montarFerramentas($("#toolBody")); montarSP($("#spBody"), CTX); renderAll(); tRender(); renderAI(); iniciarPWA();
 montarSimulado($("#simBody"), { getS: () => S, save, logAct, pool: () => allCards().filter(c => S.cards[c.id]), sample: () => sample, aiErr, wrong, addErr, stopDict, refresh: () => { renderBoxes(); renderCard(); renderErrs(); renderToday(); selos(); } });
 iniciarAbas((id, antes) => {
   if (antes === "semana" || antes === "mapa") pararExplicador();
+  if (antes === "sp") pararSP();
+  if (id === "sp" && !estadoSP(S).visto) { S.sp.visto = today(); save(); selos(); }
   if (id === "trilha") drawMap();
   if (id === "semana") renderSeletor();
   if (id === "painel") renderPainel();

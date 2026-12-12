@@ -3,6 +3,8 @@
 import { esc, num, today, addDays, fmt } from "./util.js";
 import { PHASES, WEEKS } from "./conteudo.js";
 import { TIPOS } from "./contas.js";
+import { diasAte } from "./sp.js";
+const rotS = w => +w === 0 ? "Nível S&P" : "semana " + w;
 
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 const barra = (rot, v, txt, tom = "") => `<div class="br"><span>${rot}</span><div class="bar"><i style="width:${Math.max(0, Math.min(100, v))}%${tom ? ";background:" + tom : ""}"></i></div><b>${txt}</b></div>`;
@@ -19,6 +21,7 @@ export function desenharPainel(el, ctx) {
 
   /* domínio por fase: cartões na caixa 4 ou mais sobre o total da fase */
   const fases = PHASES.map(p => { const cs = cards.filter(c => p.weeks.includes(c.w)), l = cs.filter(c => S.cards[c.id]), f = cs.filter(c => S.cards[c.id] && S.cards[c.id].b >= 4); return { p, total: cs.length, lib: l.length, firm: f.length }; });
+  const spc = cards.filter(c => c.sp), spF = spc.filter(c => S.cards[c.id] && S.cards[c.id].b >= 4).length;
   const caixas = [1, 2, 3, 4, 5, 6].map(b => lib.filter(c => Math.min(6, S.cards[c.id].b) === b).length);
   const maxCx = Math.max(1, ...caixas);
 
@@ -32,6 +35,8 @@ export function desenharPainel(el, ctx) {
   /* o que fazer agora */
   /* cada recomendação leva para a aba onde ela se resolve */
   const rec = [];
+  const spD = S.sp && S.sp.data ? diasAte(S.sp.data) : -99;
+  if (spD >= 0 && spD <= 7) rec.push([`Entrevista na S&P ${spD === 0 ? "hoje" : spD === 1 ? "amanhã" : `em ${spD} dias`}: treine o pitch e as perguntas do RH no Nível S&P.`, "sp"]);
   if (due) rec.push([`Revise os ${due} ${due === 1 ? "cartão vencido" : "cartões vencidos"} antes de qualquer coisa nova.`, "cartoes"]);
   const wk = WEEKS[cw - 1], feitos = wk ? wk.d.filter((_, k) => S.done["w" + cw + "d" + k]).length : 5;
   if (wk && feitos < 5) rec.push([`Semana ${cw}: faltam ${5 - feitos} ${5 - feitos === 1 ? "bloco" : "blocos"} de "${wk.t}".`, "semana"]);
@@ -48,10 +53,10 @@ export function desenharPainel(el, ctx) {
     <div><span class="num">${seq}</span><span class="lbl">${seq === 1 ? "dia seguido" : "dias seguidos"}; ${ult30} nos últimos 30</span></div></div>
    <div class="pn-rec"><h3>O que fazer agora</h3><ol>${rec.slice(0, 4).map(([r, aba]) => `<li><a href="#${aba}">${esc(r)}</a></li>`).join("")}</ol></div>
    <div class="pn-grid">
-    <div><h3>Domínio por fase</h3>${fases.map(f => barra(`Fase ${f.p.n}: ${esc(f.p.short)}`, pct(f.firm, f.total), `${f.firm}/${f.total}`, `var(--f${f.p.n})`)).join("")}<p class="lbl">Cartão firme é o que já subiu até a caixa 4: você acertou várias vezes, com intervalos crescentes.</p></div>
+    <div><h3>Domínio por fase</h3>${fases.map(f => barra(`Fase ${f.p.n}: ${esc(f.p.short)}`, pct(f.firm, f.total), `${f.firm}/${f.total}`, `var(--f${f.p.n})`)).join("")}${spc.length ? barra("Nível S&P", pct(spF, spc.length), `${spF}/${spc.length}`, "var(--red)") : ""}<p class="lbl">Cartão firme é o que já subiu até a caixa 4: você acertou várias vezes, com intervalos crescentes.</p></div>
     <div><h3>Cartões por caixa</h3><div class="pn-cx">${caixas.map((n, k) => `<div><i style="height:${Math.round(n / maxCx * 100)}%"></i><b>${n}</b><span>${k + 1}</span></div>`).join("")}</div><p class="lbl">${lib.length ? `${lib.length} liberados. Caixa 1 é o que ainda não fixou.` : "Os cartões liberam quando você conclui a semana."}</p></div>
     <div><h3>Contas: pior acerto primeiro</h3>${contas.length ? contas.slice(0, 6).map(x => barra(esc(x.t.nome), x.a, x.a + "%", x.a < 60 ? "var(--bad)" : "var(--f2)")).join("") : `<p class="lbl">Sem dados ainda.</p>`}</div>
     <div><h3>Simulados e quiz</h3>${sims.length ? sims.map(s => barra(`Simulado ${fmt(s.d)}`, s.p, s.p + "%")).join("") : `<p class="lbl">Nenhum simulado ainda.</p>`}${qz.length ? `<p class="lbl" style="margin-top:10px">Quiz relâmpago: recorde de ${S.quiz.best} acertos; últimos: ${qz.map(q => q.p).join(", ")}.</p>` : ""}</div>
-    <div><h3>Onde você mais erra</h3>${piores.length ? `<ol class="pn-l">${piores.map(c => `<li>${esc(c.q)} <span class="lbl">(${S.cards[c.id].f} ${S.cards[c.id].f === 1 ? "erro" : "erros"}, semana ${c.w})</span></li>`).join("")}</ol>` : `<p class="lbl">Nenhum cartão errado ainda.</p>`}${semFracas.length ? `<p class="lbl">Semanas com mais anotações no caderno de erros: ${semFracas.map(([w, n]) => `semana ${w} (${n})`).join(", ")}.</p>` : ""}</div>
+    <div><h3>Onde você mais erra</h3>${piores.length ? `<ol class="pn-l">${piores.map(c => `<li>${esc(c.q)} <span class="lbl">(${S.cards[c.id].f} ${S.cards[c.id].f === 1 ? "erro" : "erros"}, ${rotS(c.w)})</span></li>`).join("")}</ol>` : `<p class="lbl">Nenhum cartão errado ainda.</p>`}${semFracas.length ? `<p class="lbl">Semanas com mais anotações no caderno de erros: ${semFracas.map(([w, n]) => `${rotS(w)} (${n})`).join(", ")}.</p>` : ""}</div>
    </div>`;
 }

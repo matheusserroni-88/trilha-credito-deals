@@ -1,5 +1,5 @@
 /* Gerado por tools/gerar_sw.py. Não edite à mão: rode o script depois de mudar o site. */
-const VERSAO = "trilha-96f98c67d358";
+const VERSAO = "trilha-546db91d289d";
 const ARQUIVOS = [
   "./",
   "css/app.css",
@@ -33,6 +33,8 @@ const ARQUIVOS = [
   "js/quiz.js",
   "js/sessao.js",
   "js/simulado.js",
+  "js/sp.js",
+  "js/sp_dados.js",
   "js/ui.js",
   "js/util.js",
   "manifest.webmanifest",
